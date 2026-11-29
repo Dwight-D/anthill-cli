@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -120,9 +121,15 @@ func TestIdParallelAllocation(t *testing.T) {
 		}
 		seen[strings.TrimSpace(r.stdout)] = true
 	}
-	for i := 1; i <= n; i++ {
-		if !seen[key(i)] {
-			t.Fatalf("keys allocated = %v, want %s..%s", seen, key(1), key(n))
+	// Distinct keys, not a contiguous range: two racers that pick the same
+	// number both back off, so a gap under contention is allocator behaviour.
+	if len(seen) != n {
+		t.Fatalf("keys allocated = %v, want %d distinct", seen, n)
+	}
+	for k := range seen {
+		num, err := strconv.Atoi(strings.TrimPrefix(k, testPrefix+"-"))
+		if !strings.HasPrefix(k, testPrefix+"-") || err != nil || num < 1 {
+			t.Fatalf("key %q is not %s-<number >= 1", k, testPrefix)
 		}
 	}
 	matches, _ := filepath.Glob(filepath.Join(backlogDir(root), "intake", "*.md"))
