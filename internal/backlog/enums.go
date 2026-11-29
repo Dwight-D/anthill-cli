@@ -21,6 +21,22 @@ const (
 	StatusDiscarded  = "discarded"
 )
 
+// Stage values: where a task-loop run currently is. Written only by the
+// `stage` verb.
+const (
+	StagePlan           = "plan"
+	StageResearch       = "research"
+	StageResearchReview = "research-review"
+	StageExplore        = "explore"
+	StageSpec           = "spec"
+	StageSpecReview     = "spec-review"
+	StageImplement      = "implement"
+	StageWriteTests     = "write-tests"
+	StageRunTests       = "run-tests"
+	StageDeliver        = "deliver"
+	StageEscalated      = "escalated"
+)
+
 // Dispatch values (§2.1).
 const (
 	DispatchProposed    = "proposed"
@@ -33,11 +49,20 @@ const (
 	DoneDir      = "done"
 	DiscardedDir = "discarded"
 	IntakeDir    = "intake"
+	// WorkDir holds the per-item task-loop work directories
+	// (work/<KEY>/); it is never a workstream.
+	WorkDir = "work"
 )
 
 var statuses = map[string]bool{
 	StatusNew: true, StatusTriaged: true, StatusInProgress: true, StatusValidation: true,
 	StatusDone: true, StatusBlocked: true, StatusParked: true, StatusDiscarded: true,
+}
+
+var stages = map[string]bool{
+	StagePlan: true, StageResearch: true, StageResearchReview: true, StageExplore: true,
+	StageSpec: true, StageSpecReview: true, StageImplement: true, StageWriteTests: true,
+	StageRunTests: true, StageDeliver: true, StageEscalated: true,
 }
 
 var dispatches = map[string]bool{
@@ -66,6 +91,8 @@ func EnumValues(key string) map[string]bool {
 	switch key {
 	case "status":
 		return statuses
+	case "stage":
+		return stages
 	case "dispatch":
 		return dispatches
 	case "disposition":

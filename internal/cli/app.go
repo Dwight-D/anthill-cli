@@ -62,6 +62,9 @@ func (a *App) backlogStore() (*backlog.Store, error) {
 	}
 	store := backlog.NewStore(root)
 	store.Warnf = a.note
+	if err := store.CheckSchemaNotNewer(); err != nil {
+		return nil, wrapStoreErr(err)
+	}
 	return store, nil
 }
 

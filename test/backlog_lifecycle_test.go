@@ -356,7 +356,7 @@ func TestTriageAppliesFieldSet(t *testing.T) {
 func TestTriageRefusals(t *testing.T) {
 	root := mkTree(t)
 	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
-		"---\nschema: 3\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\nnever-auto-change-types: design\n---\n")
+		"---\nschema: 4\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\nnever-auto-change-types: design\n---\n")
 	writeItem(t, root, "intake", 1, "t", newFields("T"), "")
 	full := []string{"workstream=cli", "summary=s", "change-type=doc", "risk=additive", "verify=go test", "disposition=auto"}
 	cases := map[string][]string{

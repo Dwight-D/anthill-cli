@@ -35,6 +35,7 @@ it owns.
 | `value` | string, required | submitter | The pain it removes or the potential it unlocks. The triage currency. |
 | `workstream` | enum (project dirs) | triage | Absent while in `intake/`; equals the containing directory afterwards. |
 | `status` | enum §2 | CLI transitions | Where the item is in its lifecycle. |
+| `stage` | enum §2.2 | `stage` verb | Where a task-loop run on an `in-progress` item currently is. Absent when no loop is running; cleared with the claim. Never set by `set`. |
 | `dispatch` | `proposed` \| `approved` \| `fast-tracked` | user-gated verbs | The user's go/no-go, independent of status. `fast-tracked` = approved *and* pinned to the top of every queue. |
 | `disposition` | `auto` \| `design` \| `interactive` \| `open` | triage (user may override) | How we expect to implement it — §3. |
 | `priority` | `high` \| `normal` \| `low` | triage / user | Ordering within equal dispatch tier. Default `normal`. |
@@ -90,7 +91,7 @@ and `## Log`; it never rewrites prose.
 
 ```
 .anthill/backlog/
-  workstreams.md          project vocabulary (frontmatter: schema: 3, key-prefix: ANT, …) + stream profiles
+  workstreams.md          project vocabulary (frontmatter: schema: 4, key-prefix: ANT, …) + stream profiles
   bindings.md             how this project runs the mechanism
   CHANGELOG.md            one line per closed item
   sequence                highest item number ever allocated (one integer)
@@ -98,6 +99,7 @@ and `## Log`; it never rewrites prose.
   <workstream>/           triaged … validation, blocked, parked
   done/                   status done; kept permanently (the project's history)
   discarded/              status discarded; kept until purged by hand
+  work/                   task-loop work directories, work/<KEY>/ (§2.2); never a workstream, never holds items
 ```
 
 Item files are named `NNNN-<slug>.md` inside those directories: the
@@ -182,6 +184,37 @@ A `new` item can be `fast-tracked` (the user wants it badly before triage
 even looks); a `triaged` item can sit `proposed` for months. `approve` and
 `fast-track` are user-gated: the `expedite` skill may call them only because
 the user's invocation is the approval; no agent self-approves.
+
+### 2.2 `stage` and the work directory
+
+`stage` records where a task-loop run on a claimed item is. It is optional
+and orthogonal to `status`: only the `stage` verb writes it, and `set
+stage=…` is refused (exit 3). Values: `plan`, `research`, `research-review`,
+`explore`, `spec`, `spec-review`, `implement`, `write-tests`, `run-tests`,
+`deliver`, `escalated`.
+
+How each verb treats `stage`:
+
+| verb | `stage` |
+|---|---|
+| `claim`, `deliver`, `block`, `unblock` | unchanged |
+| `close --reject` | unchanged |
+| `unblock --release`, `release`, `park`, `unpark` | cleared, with the claim |
+| `close --done`, `close --discard` | cleared |
+| `close --remove` | file deleted |
+
+Every path that drops the claim clears the stage in one place. `validate`
+reports a stage on an item whose status is not `in-progress`, `blocked` or
+`validation` (the warning `stage-coherence`; no verb refuses a status jump).
+
+The work directory of an item is `.anthill/backlog/work/<KEY>/`, holding
+slot files `<slot>.md` for the slots `instructions`, `requirements`,
+`research`, `context`, `spec`, `api`, `tests`, `test-report`. A slot may
+instead be an attachment: `<slot>.attach` holds one line, the path of an
+existing document relative to the installation root (forward slashes). A slot
+never has both. `work/.gitignore` contains `*`: work directories are runtime
+state and are never committed. Status verbs never delete a work directory;
+a slot is replaced by moving its file to `history/<slot>.<n>.md`.
 
 ---
 
@@ -308,9 +341,9 @@ anthill backlog list [filters] [--sort …] [--limit n] [--fields a,b,c]
 anthill backlog next [--workstream ws]          highest-ranked ready item
 ```
 
-Filters, all repeatable and AND-ed: `--status`, `--dispatch`, `--disposition`,
+Filters, all repeatable and AND-ed: `--status`, `--stage`, `--dispatch`, `--disposition`,
 `--reporter`, `--priority`, `--workstream`, `--change-type`, `--risk`,
-`--claimed-by`, `--session`, `--search <substring over title/summary/value>`.
+`--claimed-by`, `--session`, `--stage`, `--search <substring over title/summary/value>`.
 Presets: `--ready` (derived), `--active` (in-progress + validation),
 `--untriaged` (status new), `--all` (also walk `done/` and `discarded/`,
 which the default listing skips).
@@ -357,17 +390,66 @@ anthill backlog unblock <id> [--release]
 anthill backlog release <id>
 anthill backlog park <id> "<reason>" / unpark <id>
 anthill backlog close <id> --done ["…"] | --reject "…" | --discard "…" | --remove "…"
+anthill backlog stage <id> <stage> [--by h]   # any status, any claimant
+anthill backlog stage <id> --clear [--by h]
+anthill backlog attach <id> <slot> <path> [--replace]    # slots: instructions requirements research context spec
+anthill backlog attach <id> <slot> --detach
+anthill backlog work <id> [--init] [--clear <slot>]… [--json]
 anthill backlog set <id> key=value …    free fields only: title summary value source hint
                                          note priority disposition change-type risk verify
                                          workstream (moves file)
 ```
+
+`stage` sets or clears the stage (§2.2) and creates the work directory. An
+unknown stage exits 3; it succeeds from any status and whoever holds the
+claim. Setting the current value is a no-op (exit 0, no Log line). Otherwise it appends the Log line `stage <value>
+by <actor>` (`stage cleared by <actor>`).
+
+`attach` points an attachable slot at a document: `<path>` (relative to the
+CWD) must be an existing regular file inside the installation root (exit 4
+when missing, 3 when outside) and is stored root-relative. A present
+`<slot>.md` exits 5 unless `--replace`, which moves it to `history/` first;
+an existing `<slot>.attach` is overwritten. `api`, `tests` and `test-report`
+are not attachable (exit 3). `--detach` removes the attachment (exit 4 when
+absent). It succeeds from any status and whoever holds the claim. Logs `attach
+<slot> <path>` (`detach <slot>`).
+
+`work` reports the work directory and is read-only by default (a terminal
+item still reads). `--init` creates the directory and `work/.gitignore`.
+`--clear <slot>` (repeatable) moves the slot's `.md` and `.attach` to
+`history/<slot>.<n>.md` (`<n>` the next free integer) and logs `work --clear
+<slot>`; it succeeds from any status. Unknown item or slot: exit 4 / 3. `--json`:
+
+```json
+{
+  "id": "ANT-11", "status": "in-progress", "stage": "spec-review",
+  "claimed-by": "task-loop:ANT-11", "verify": "go test ./...",
+  "dir": ".anthill/backlog/work/ANT-11", "exists": true,
+  "slots": {
+    "instructions": { "filled": true,  "kind": "file",     "path": ".anthill/backlog/work/ANT-11/instructions.md" },
+    "spec":         { "filled": true,  "kind": "attached", "path": "docs/specs/spec-task-loop.md" },
+    "test-report":  { "filled": false, "kind": "empty",    "path": "", "result": "none" }
+  },
+  "problems": []
+}
+```
+
+(shown abridged: every slot key is always present, in canonical order.)
+`kind` is `empty`, `file`, `attached`, `broken` (attachment target missing;
+`filled: false`) or `conflict` (both `.md` and `.attach`; `filled: false`);
+each `broken` or `conflict` slot adds a line to `problems`. A `.md` of zero
+bytes or whitespace only is `empty`. `test-report.result` is the first
+`Result: pass|fail|error` line of the report, `unknown` when the slot is
+filled but has none, `none` when empty. `stage`, `claimed-by` and `verify`
+are empty strings when unset. Paths are root-relative with forward slashes.
+Human output is one line per slot (`<slot> <kind> <path>`) then `stage`.
 
 ### 6.6 Health and migration
 
 ```
 anthill backlog validate [--strict]     per-item violations, rule names, ids
 anthill doctor                           same rules, same listing (never a bare count)
-anthill backlog migrate [--dry-run] [--key-prefix XXX]   v1 → v2 (§9) then v2 → v3 (keys), idempotent
+anthill backlog migrate [--dry-run] [--key-prefix XXX]   v1 → v2 (§9) then v2 → v3 (keys), then v3 → v4 (stage), idempotent
 anthill backlog renumber <id> [--to N]   move an item to another key number (ITEM_KEYS_SPEC.md §3.3)
 anthill backlog prune [--older-than d] [--dry-run]   purge discarded/ (manual, never automatic)
 anthill session link|touch|list|prune    §5
@@ -376,8 +458,15 @@ anthill session link|touch|list|prune    §5
 `validate` and `doctor` apply the key rules of
 [`ITEM_KEYS_SPEC.md`](ITEM_KEYS_SPEC.md) §3.3 as well: `key-prefix-missing`,
 `key-prefix-invalid`, `filename-form`, `id-unique` (by number across every
-directory), `former-id-unique`. A tree whose `workstreams.md` is not stamped
-`schema: 3` while it holds items is refused (exit 6) until migrated.
+directory), `former-id-unique`. Task-loop rules: the warning `stage-coherence` (a stage on an item
+that is not `in-progress`, `blocked` or `validation`), `slot-conflict` (a slot
+with both `.md` and `.attach`), `attach-target` (an `.attach` whose target is
+missing) and the warning `work-orphan` (a `work/<dir>` that resolves to no
+item). The `work/` directory is never a workstream and never reported as a
+stray file. A tree whose `workstreams.md` is not stamped `schema: 4` while it
+holds items is refused (exit 6) until migrated; a tree stamped with a schema
+newer than the CLI's is refused by every verb, `migrate` included (exit 6,
+`upgrade anthill`).
 
 ---
 
@@ -462,18 +551,24 @@ call the same CLI verb so the ledger has one writer.
 
 ---
 
-## 9. Migration (v1 → v2 → v3)
+## 9. Migration (v1 → v2 → v3 → v4)
 
 This is the one section allowed to speak in terms of the previous designs.
 
-`anthill backlog migrate` runs two idempotent passes and stamps `schema: 3`
+`anthill backlog migrate` runs three idempotent passes and stamps `schema: 4`
 (plus `key-prefix`) into `workstreams.md` frontmatter so `validate` knows
 which rules apply. The second pass, v2 → v3, keys every item still filed as
 `<slug>.md`: numbers in `created-at` order, renames to `NNNN-<slug>.md`,
 records `former-id`, writes `sequence`, and rewrites the sessions ledger and
 escalation records that name the old id —
 [`ITEM_KEYS_SPEC.md`](ITEM_KEYS_SPEC.md) §3.5. The first pass, v1 → v2,
-maps the fields:
+maps the fields. The third pass, v3 → v4, adds the optional `stage` field
+and the reserved `work/` directory: it changes no item file and refuses
+(exit 6, before any change) a tree whose `work/` holds `*.md` files directly,
+a workstream named `work`, which must be renamed first (`set <id>
+workstream=…` per item). A CLI on schema 3 treats a schema-4 tree as needing
+migration, and its `migrate` would re-stamp `schema: 3`: never run an older
+CLI's `migrate` on a migrated tree.
 
 | v1 | v2 |
 |---|---|

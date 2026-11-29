@@ -267,8 +267,10 @@ func setUnclaimed(it *Item) {
 	clearClaim(it)
 }
 
+// clearClaim drops the claim fields and the stage, which belongs to the claim.
 func clearClaim(it *Item) {
 	it.ClaimedAt, it.ClaimedBy, it.Session = "", "", ""
+	it.Stage = ""
 }
 
 // Release returns the item to the unclaimed state (triaged, or new in intake),
@@ -378,6 +380,7 @@ func (s *Store) Close(it *Item, mode, reason, by string, force bool) (bool, erro
 	case CloseDone:
 		verb := jumpVerb("close --done", it, StatusValidation)
 		it.Status = StatusDone
+		it.Stage = ""
 		it.ClosedAt = Stamp()
 		it.appendLog(verb, actor, "", reason)
 		if err := s.relocate(it, s.doneDir()); err != nil {
@@ -397,6 +400,7 @@ func (s *Store) Close(it *Item, mode, reason, by string, force bool) (bool, erro
 	case CloseDiscard:
 		verb := jumpVerb("close --discard", it, StatusNew, StatusTriaged, StatusInProgress, StatusValidation, StatusBlocked, StatusParked)
 		it.Status = StatusDiscarded
+		it.Stage = ""
 		it.ClosedAt = Stamp()
 		it.appendLog(verb, actor, "", reason)
 		if err := s.relocate(it, s.discardedDir()); err != nil {

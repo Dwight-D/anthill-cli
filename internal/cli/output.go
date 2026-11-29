@@ -19,6 +19,7 @@ type itemView struct {
 	Value       string `json:"value"`
 	Workstream  string `json:"workstream,omitempty"`
 	Status      string `json:"status"`
+	Stage       string `json:"stage,omitempty"`
 	Dispatch    string `json:"dispatch,omitempty"`
 	Disposition string `json:"disposition,omitempty"`
 	Priority    string `json:"priority,omitempty"`
@@ -51,6 +52,7 @@ func viewItem(it *backlog.Item, withBody bool) itemView {
 		Value:       it.Value,
 		Workstream:  it.Workstream,
 		Status:      it.Status,
+		Stage:       it.Stage,
 		Dispatch:    it.Dispatch,
 		Disposition: it.Disposition,
 		Priority:    it.Priority,

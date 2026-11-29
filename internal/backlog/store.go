@@ -60,9 +60,9 @@ func (s *Store) discardedDir() string   { return filepath.Join(s.dir(), Discarde
 func (s *Store) Root() string { return s.root }
 
 // reservedDir reports whether name is a backlog subdirectory that is never a
-// workstream (intake and the two archives).
+// workstream (intake, the two archives and the work directories).
 func reservedDir(name string) bool {
-	return name == IntakeDir || name == DoneDir || name == DiscardedDir
+	return name == IntakeDir || name == DoneDir || name == DiscardedDir || name == WorkDir
 }
 
 // ChangelogPath is the backlog changelog file.

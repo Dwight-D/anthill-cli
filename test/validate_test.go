@@ -101,7 +101,7 @@ func mustRename(t *testing.T, from, to string) {
 func TestValidateListsEveryViolation(t *testing.T) {
 	root := scaffoldFresh(t)
 	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
-		"---\nschema: 3\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\n---\n")
+		"---\nschema: 4\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\n---\n")
 	for _, d := range []string{"cli", "dev", "process", "bugs"} {
 		if err := os.MkdirAll(filepath.Join(backlogDir(root), d), 0o755); err != nil {
 			t.Fatal(err)
@@ -189,7 +189,7 @@ func TestValidateFilenameForm(t *testing.T) {
 func TestValidateKeyPrefixMissing(t *testing.T) {
 	root := mkTree(t)
 	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
-		"---\nschema: 3\nsweep-order: bugs, cli, dev, process\n---\n")
+		"---\nschema: 4\nsweep-order: bugs, cli, dev, process\n---\n")
 	writeItem(t, root, "cli", 1, "no-prefix", readyFields("No prefix", "cli"), "body")
 
 	r := runIn(t, root, "backlog", "validate")
@@ -202,7 +202,7 @@ func TestValidateKeyPrefixMissing(t *testing.T) {
 func TestValidateStrictPromotesWarnings(t *testing.T) {
 	root := mkTree(t)
 	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
-		"---\nschema: 3\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\nchange-types: doc\n---\n")
+		"---\nschema: 4\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\nchange-types: doc\n---\n")
 	writeItem(t, root, "cli", 1, "odd", readyFields("Odd", "cli"), "")
 	r := runIn(t, root, "backlog", "validate")
 	wantExit(t, r, 0)
@@ -210,8 +210,31 @@ func TestValidateStrictPromotesWarnings(t *testing.T) {
 	wantExit(t, runIn(t, root, "backlog", "validate", "--strict"), 3)
 }
 
+// TestValidateStageCoherenceWarns covers §5.6: a stage on an item whose
+// status is not in-progress, blocked or validation is a warning (exit 0), not
+// a violation; --strict promotes it. A stage on a live item is silent.
+func TestValidateStageCoherenceWarns(t *testing.T) {
+	root := mkTree(t)
+	writeItem(t, root, "cli", 1, "stale-stage", withField(readyFields("S", "cli"), "stage", "implement"), "")
+	r := runIn(t, root, "backlog", "validate")
+	wantExit(t, r, 0)
+	wantContains(t, r.stdout, "warn: "+key(1)+": stage-coherence: ", "validate warning")
+	wantExit(t, runIn(t, root, "backlog", "validate", "--strict"), 3)
+
+	root = mkTree(t)
+	for i, st := range []string{"in-progress", "blocked", "validation"} {
+		writeAtStatus(t, root, i+1, "live-"+st, st)
+		wantExit(t, runIn(t, root, "backlog", "stage", key(i+1), "implement"), 0)
+	}
+	r = runIn(t, root, "backlog", "validate", "--strict")
+	wantExit(t, r, 0)
+	if strings.Contains(r.stdout+r.stderr, "stage-coherence") {
+		t.Fatalf("live item with stage reported: %s", r.stdout)
+	}
+}
+
 // TestValidateRequiresSchemaStamp covers the migration gate: a tree with items
-// but no `schema: 3` stamp (unstamped, or stamped 2) is refused (exit 6) with
+// but no `schema: 4` stamp (unstamped, or stamped 2) is refused (exit 6) with
 // a pointer to migrate, and doctor fails backlog-valid with the same pointer.
 func TestValidateRequiresSchemaStamp(t *testing.T) {
 	for name, fm := range map[string]string{
@@ -224,7 +247,7 @@ func TestValidateRequiresSchemaStamp(t *testing.T) {
 			writeItem(t, root, "intake", 1, "old", withField(newFields("Old"), "status", "idea"), "")
 			r := runIn(t, root, "backlog", "validate")
 			wantExit(t, r, 6)
-			wantContains(t, r.stderr, "not on schema 3", "validate stderr")
+			wantContains(t, r.stderr, "not on schema 4", "validate stderr")
 			wantContains(t, r.stderr, "anthill backlog migrate", "validate stderr")
 			wantExit(t, runIn(t, root, "validate"), 6)
 			r = runIn(t, root, "doctor")
@@ -242,7 +265,7 @@ func TestValidateTopLevelAlias(t *testing.T) {
 }
 
 // TestNewOnFreshTreeStampsSchema covers the scaffold rule: the template ships
-// `schema: 3` with a `<PREFIX>` placeholder for key-prefix, so an empty tree
+// `schema: 4` with a `<PREFIX>` placeholder for key-prefix, so an empty tree
 // validates, `new` refuses until a prefix is set, and `init --force` fills
 // the placeholder in place; the first `new` then allocates under it.
 func TestNewOnFreshTreeStampsSchema(t *testing.T) {
@@ -256,8 +279,48 @@ func TestNewOnFreshTreeStampsSchema(t *testing.T) {
 	wantExit(t, r, 0)
 	wantContains(t, r.stdout, "TST-1", "new stdout")
 	fm := readFrontmatter(t, filepath.Join(backlogDir(root), "workstreams.md"))
-	if fm["schema"] != "3" || fm["key-prefix"] != "TST" {
-		t.Fatalf("init did not fill schema 3 + key-prefix: %v", fm)
+	if fm["schema"] != "4" || fm["key-prefix"] != "TST" {
+		t.Fatalf("init did not fill schema 4 + key-prefix: %v", fm)
 	}
 	wantExit(t, runIn(t, root, "backlog", "validate"), 0)
+}
+
+// TestValidateWorkDirectory covers §5.6/§5.7: work/ is never a workstream or
+// a stray file; slot-conflict and attach-target are violations named by the
+// work directory; work-orphan is a warning (exit 0) that --strict promotes.
+func TestValidateWorkDirectory(t *testing.T) {
+	root := mkTree(t)
+	writeItem(t, root, "cli", 1, "w", claimedFields("W", "cli"), "")
+	writeItem(t, root, "cli", 2, "v", readyFields("V", "cli"), "")
+	mkDoc(t, root, ".anthill/backlog/work/.gitignore", "*\n")
+	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/spec.md", "inline\n")
+	mkDoc(t, root, "docs/s.md", "s\n")
+	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/context.attach", "docs/s.md\n")
+	r := runIn(t, root, "backlog", "validate", "--strict")
+	wantExit(t, r, 0)
+	if strings.Contains(r.stdout+r.stderr, "stray-file") {
+		t.Fatalf("work/ must not be reported as stray: %s", r.stdout)
+	}
+
+	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/spec.attach", "docs/s.md\n")
+	mkDoc(t, root, ".anthill/backlog/work/"+key(2)+"/research.attach", "docs/gone.md\n")
+	r = runIn(t, root, "backlog", "validate")
+	wantExit(t, r, 3)
+	wantContains(t, r.stdout, key(1)+": slot-conflict: ", "validate stdout")
+	wantContains(t, r.stdout, key(2)+": attach-target: ", "validate stdout")
+
+	// Orphan: a warning only.
+	root = mkTree(t)
+	writeItem(t, root, "cli", 1, "w", claimedFields("W", "cli"), "")
+	mkDoc(t, root, ".anthill/backlog/work/ANT-77/spec.md", "s\n")
+	r = runIn(t, root, "backlog", "validate")
+	wantExit(t, r, 0)
+	wantContains(t, r.stdout+r.stderr, "ANT-77: work-orphan: ", "validate output")
+	wantExit(t, runIn(t, root, "backlog", "validate", "--strict"), 3)
+	// An archived item's directory is not an orphan.
+	writeAtStatus(t, root, 5, "fin", "done")
+	mkDoc(t, root, ".anthill/backlog/work/"+key(5)+"/spec.md", "s\n")
+	if r = runIn(t, root, "backlog", "validate"); strings.Contains(r.stdout+r.stderr, key(5)+": work-orphan") {
+		t.Fatalf("archived item dir reported as orphan: %s", r.stdout)
+	}
 }

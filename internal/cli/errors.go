@@ -61,6 +61,10 @@ func wrapStoreErr(err error) *Error {
 	if errors.As(err, &pe) {
 		return preconditionErr(pe.Msg)
 	}
+	var tooNew *backlog.ErrSchemaTooNew
+	if errors.As(err, &tooNew) {
+		return preconditionErr(tooNew.Error())
+	}
 	var bpe *backlog.PreconditionError
 	if errors.As(err, &bpe) {
 		return preconditionErr(bpe.Msg)

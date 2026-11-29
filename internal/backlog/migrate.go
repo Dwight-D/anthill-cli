@@ -72,7 +72,10 @@ var migrateKnownKeys = func() map[string]bool {
 // (ITEM_KEYS_SPEC.md §3.5): numbered in created-at order, renamed to
 // `NNNN-<slug>.md`, stamped with `former-id`, and the sessions ledger and
 // escalation records that name the old id are rewritten. `sequence`,
-// `schema: 3` and `key-prefix` are stamped into place. Files without
+// `schema: 4` and `key-prefix` are stamped into place. A tree whose `work/`
+// directory holds item files (a workstream named `work`) is refused before any
+// change, because `work/` is reserved for task-loop work directories. Schema 4
+// adds only the optional `stage` field, so no item file changes for it. Files without
 // parseable frontmatter or with keys outside the schemas are skipped and
 // reported, never modified.
 func (s *Store) Migrate(opt MigrateOptions) (*MigrateResult, error) {
@@ -87,6 +90,14 @@ func (s *Store) Migrate(opt MigrateOptions) (*MigrateResult, error) {
 	v, err := s.SchemaVersion()
 	if err != nil {
 		return nil, err
+	}
+	if err := s.CheckSchemaNotNewer(); err != nil {
+		return nil, err
+	}
+	if v != CurrentSchema {
+		if err := s.checkNoWorkWorkstream(); err != nil {
+			return nil, err
+		}
 	}
 	fmPrefix, err := s.KeyPrefix()
 	if err != nil {

@@ -147,7 +147,11 @@ func nowCols(width int, id, summary, status, by, sess, age, ws string) string {
 // · last-seen age · workstream.
 func (n *NowMode) Row(i, width int) string {
 	it := n.items[i]
-	return nowCols(width, it.ID, orTitle(it), it.Status, dashIfEmpty(it.ClaimedBy),
+	status := it.Status
+	if it.Status == backlog.StatusInProgress && it.Stage != "" {
+		status = it.Stage
+	}
+	return nowCols(width, it.ID, orTitle(it), status, dashIfEmpty(it.ClaimedBy),
 		dashIfEmpty(short(it.Session)), n.Age(it.ID), dashIfEmpty(it.Workstream))
 }
 

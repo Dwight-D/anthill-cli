@@ -125,7 +125,7 @@ func TestNewSource(t *testing.T) {
 
 // TestNewStampsEmptyTree covers the first `new` on a tree whose workstreams.md
 // has no schema line at all (scaffold output before the template carried one):
-// both schema: 3 and a key-prefix derived from the root dir name are stamped.
+// both schema: 4 and a key-prefix derived from the root dir name are stamped.
 func TestNewStampsEmptyTree(t *testing.T) {
 	root := mkTree(t)
 	writeRaw(t, backlogDir(root)+"/workstreams.md", "---\nsweep-order: bugs, cli, dev, process\n---\n")
@@ -136,6 +136,6 @@ func TestNewStampsEmptyTree(t *testing.T) {
 		t.Fatalf("first key = %q, want <derived prefix>-1", id)
 	}
 	ws := readAll(t, backlogDir(root)+"/workstreams.md")
-	wantContains(t, ws, "schema: 3", "schema stamped")
+	wantContains(t, ws, "schema: 4", "schema stamped")
 	wantContains(t, ws, "key-prefix: "+strings.TrimSuffix(id, "-1"), "prefix stamped")
 }
