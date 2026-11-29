@@ -24,22 +24,39 @@ func TestCloseDoneArchives(t *testing.T) {
 	wantContains(t, readAll(t, itemPath(root, "done", 1, "done-item")), "close --done", "Log after --done")
 }
 
-// TestCloseDoneFromInProgressRefused covers exit 6: done needs validation.
-func TestCloseDoneFromInProgressRefused(t *testing.T) {
-	root := mkTree(t)
-	writeItem(t, root, "cli", 1, "wip", claimedFields("Wip", "cli"), "body")
-	r := runIn(t, root, "backlog", "close", key(1), "--done")
-	wantExit(t, r, 6)
-	wantFilePresent(t, itemPath(root, "cli", 1, "wip"))
+// TestCloseDoneFromAnyStatus covers close --done succeeding from every
+// starting status (including straight from triaged): the item lands in done/
+// with closed-at stamped and a CHANGELOG line.
+func TestCloseDoneFromAnyStatus(t *testing.T) {
+	for _, from := range fixtureStatuses {
+		t.Run(from, func(t *testing.T) {
+			root := mkTree(t)
+			dir := writeAtStatus(t, root, 1, "item", from)
+			wantExit(t, runIn(t, root, "backlog", "close", key(1), "--done"), 0)
+			if dir != "done" {
+				wantFileGone(t, itemPath(root, dir, 1, "item"))
+			}
+			p := itemPath(root, "done", 1, "item")
+			fm := readFrontmatter(t, p)
+			if fm["status"] != "done" || fm["closed-at"] == "" {
+				t.Fatalf("from %s: %v", from, fm)
+			}
+			wantContains(t, readAll(t, changelogPath(root)), key(1)+" — done", "CHANGELOG")
+			if from != "validation" {
+				wantContains(t, readAll(t, p), "close --done (from "+from+")", "Log")
+			}
+		})
+	}
 }
 
-// TestCloseDoneForce covers --force: a human closes an in-progress item.
-func TestCloseDoneForce(t *testing.T) {
+// TestCloseDoneForceIsNoOp covers --force staying accepted on close --done.
+func TestCloseDoneForceIsNoOp(t *testing.T) {
 	root := mkTree(t)
 	writeItem(t, root, "cli", 1, "forced", claimedFields("Forced", "cli"), "body")
-	r := runIn(t, root, "backlog", "close", key(1), "--done", "--force")
-	wantExit(t, r, 0)
-	wantContains(t, readAll(t, itemPath(root, "done", 1, "forced")), "close --done (forced)", "forced Log line")
+	wantExit(t, runIn(t, root, "backlog", "close", key(1), "--done", "--force"), 0)
+	if fm := readFrontmatter(t, itemPath(root, "done", 1, "forced")); fm["status"] != "done" {
+		t.Fatalf("status = %q", fm["status"])
+	}
 }
 
 // TestCloseRejectReturnsToInProgress covers validation → in-progress keeping
@@ -68,11 +85,22 @@ func TestCloseRejectNeedsReason(t *testing.T) {
 	wantExit(t, runIn(t, root, "backlog", "close", key(1), "--reject"), 2)
 }
 
-// TestCloseRejectFromInProgressRefused covers exit 6: reject needs validation.
-func TestCloseRejectFromInProgressRefused(t *testing.T) {
-	root := mkTree(t)
-	writeItem(t, root, "cli", 1, "wip", claimedFields("Wip", "cli"), "body")
-	wantExit(t, runIn(t, root, "backlog", "close", key(1), "--reject", "no"), 6)
+// TestCloseRejectFromAnyStatus covers close --reject succeeding from every
+// starting status: the item ends in-progress with a claim and the reason logged.
+func TestCloseRejectFromAnyStatus(t *testing.T) {
+	for _, from := range fixtureStatuses {
+		t.Run(from, func(t *testing.T) {
+			root := mkTree(t)
+			writeAtStatus(t, root, 1, "item", from)
+			wantExit(t, runIn(t, root, "backlog", "close", key(1), "--reject", "needs work"), 0)
+			p := findAny(t, root, 1)
+			fm := readFrontmatter(t, p)
+			if fm["status"] != "in-progress" || fm["claimed-by"] == "" || fm["closed-at"] != "" {
+				t.Fatalf("from %s: %v", from, fm)
+			}
+			wantContains(t, readAll(t, p), "needs work", "reason")
+		})
+	}
 }
 
 // TestCloseDiscardArchives covers any → discarded: moved to discarded/.
@@ -99,13 +127,34 @@ func TestCloseDiscardArchives(t *testing.T) {
 	}
 }
 
-// TestCloseDiscardTwiceRefused covers exit 6: an archived item cannot be
-// discarded again.
-func TestCloseDiscardTwiceRefused(t *testing.T) {
-	root := mkTree(t)
-	writeItem(t, root, "intake", 1, "d", newFields("D"), "body")
-	wantExit(t, runIn(t, root, "backlog", "close", key(1), "--discard"), 0)
-	wantExit(t, runIn(t, root, "backlog", "close", key(1), "--discard"), 6)
+// TestCloseDiscardFromAnyStatus covers close --discard succeeding from every
+// starting status, including an already archived item.
+func TestCloseDiscardFromAnyStatus(t *testing.T) {
+	for _, from := range fixtureStatuses {
+		t.Run(from, func(t *testing.T) {
+			root := mkTree(t)
+			writeAtStatus(t, root, 1, "item", from)
+			wantExit(t, runIn(t, root, "backlog", "close", key(1), "--discard", "nope"), 0)
+			fm := readFrontmatter(t, itemPath(root, "discarded", 1, "item"))
+			if fm["status"] != "discarded" || fm["closed-at"] == "" {
+				t.Fatalf("from %s: %v", from, fm)
+			}
+		})
+	}
+}
+
+// TestCloseRemoveFromAnyStatus covers close --remove deleting from every status.
+func TestCloseRemoveFromAnyStatus(t *testing.T) {
+	for _, from := range fixtureStatuses {
+		t.Run(from, func(t *testing.T) {
+			root := mkTree(t)
+			writeAtStatus(t, root, 1, "item", from)
+			wantExit(t, runIn(t, root, "backlog", "close", key(1), "--remove", "gone"), 0)
+			if p := findAny(t, root, 1); p != "" {
+				t.Fatalf("from %s: file still present at %s", from, p)
+			}
+		})
+	}
 }
 
 // TestCloseRemoveDeletes covers any → removed: the file is deleted outright.

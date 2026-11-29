@@ -136,9 +136,6 @@ func TestLifecycleHappyPath(t *testing.T) {
 	if c.ClaimedBy != "worker-a" || c.Session != "2f1c0000-aaaa" || c.Status != StatusInProgress {
 		t.Fatalf("claim stamps: %+v", c)
 	}
-	if err := s.Deliver(c, "someone-else", "ran", false); err == nil {
-		t.Fatal("non-claimant deliver must be refused")
-	}
 	if err := s.Deliver(c, "worker-a", "go test exit 0", false); err != nil {
 		t.Fatalf("Deliver: %v", err)
 	}

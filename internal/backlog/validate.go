@@ -82,6 +82,13 @@ var liveWorkstreamStatuses = map[string]bool{
 	StatusBlocked: true, StatusParked: true,
 }
 
+// liveIntakeStatuses are the statuses besides new an untriaged item may hold:
+// a status verb moves an item in place, so a claimed intake item stays in
+// intake/.
+var liveIntakeStatuses = map[string]bool{
+	StatusParked: true, StatusInProgress: true, StatusValidation: true, StatusBlocked: true,
+}
+
 // Validate certifies the backlog tree against the schema-3 rules: frontmatter,
 // unknown-key, location, enum, required (by stage), disposition-coherence,
 // hint-stripped, escalation-ref, stray-file, filename-form, id-unique (by
@@ -237,8 +244,8 @@ func (s *Store) validateFile(res *ValidateResult, data []byte, id, label string,
 		if it.Workstream != "" {
 			res.add(id, "location", "item in intake/ carries workstream %q", it.Workstream)
 		}
-		if it.Status != StatusNew && it.Status != StatusParked && statuses[it.Status] {
-			res.add(id, "location", "item in intake/ has status %s (want new or parked)", it.Status)
+		if it.Status != StatusNew && !liveIntakeStatuses[it.Status] && statuses[it.Status] {
+			res.add(id, "location", "item in intake/ has status %s (want new, parked, in-progress, validation or blocked)", it.Status)
 		}
 	case kindWorkstream:
 		if it.Workstream != label {
@@ -313,8 +320,12 @@ func requiredMissing(it *Item, kind dirKind) []string {
 	}
 	need("title", "value", "status", "dispatch", "reporter", "created-at")
 	switch it.Status {
-	case StatusTriaged, StatusInProgress, StatusValidation, StatusBlocked:
+	case StatusTriaged:
 		need(TriagedRequired...)
+	case StatusInProgress, StatusValidation, StatusBlocked:
+		if kind != kindIntake {
+			need(TriagedRequired...)
+		}
 	case StatusParked:
 		if kind == kindWorkstream {
 			need(TriagedRequired...)

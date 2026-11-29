@@ -141,9 +141,9 @@ func TestBacklogModeCloseDone(t *testing.T) {
 	root := fixtureRoot(t)
 	b := loadedMode(t, root)
 
-	// done requires validation.
-	if _, err := action(t, b, "d").Do(indexOf(t, b, "ANT-3")); err == nil {
-		t.Error("done on triaged item: want precondition error")
+	// done succeeds from any status, including straight from triaged.
+	if _, err := action(t, b, "d").Do(indexOf(t, b, "ANT-3")); err != nil {
+		t.Fatalf("done on triaged item: %v", err)
 	}
 	if _, err := action(t, b, "d").Do(indexOf(t, b, "ANT-2")); err != nil {
 		t.Fatal(err)

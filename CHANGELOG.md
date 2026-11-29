@@ -2,6 +2,27 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+### Changed — status verbs never refuse on status (ANT-12)
+
+Backlog items record actual status; the CLI no longer enforces an order of
+steps. `claim`, `deliver`, `block`, `unblock`, `release`, `park`, `unpark`
+and `close --done/--reject/--discard/--remove` succeed from any current
+status and set the status the verb means, filling fields an earlier skipped
+step would have written and clearing fields that no longer apply.
+
+- `claim` needs no `--force`: it works on non-ready, `new`, and archived
+  items, and takes over an item held by another handle. `--force` on
+  `claim`, `deliver` and `close --done` is accepted and ignored.
+- A claimed untriaged item stays in `intake/`; `validate` accepts
+  `in-progress`/`validation`/`blocked` there and skips the triaged-field
+  requirement for them.
+- The `## Log` line records non-conventional jumps (`claim (from new)`,
+  `claim (taken over from <handle>)`); the `(forced)` marker is gone.
+- Unchanged: `list --ready`, `next`, `claim --next`, `approve`,
+  `fast-track`, `unapprove`, and the refusal of `set status=`/`set dispatch=`.
+
 ## 0.2.0 — 2026-11-17
 
 ### Changed — embedded template re-vendored at anthill-fw `bd91df4`

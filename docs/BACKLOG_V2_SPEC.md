@@ -128,28 +128,50 @@ deletion. `--remove` (filed in error) deletes immediately and never archives.
   any ─── close --discard ───► discarded      any ─── close --remove ───► (file deleted)
 ```
 
-| from | to | verb | guard |
+| from | to | verb | effect |
 |---|---|---|---|
 | `new` | `triaged` | `triage <id> workstream=… …` | required triage fields present (§6.3); moves the file into the workstream dir; stamps `triaged-at` |
-| `triaged` | `in-progress` | `claim` | `ready`, or `--force`; CAS on status; stamps `claimed-at`, `claimed-by`, `session` |
-| `in-progress` | `validation` | `deliver --evidence "…"` | claimant only unless `--force`; stamps `delivered-at`; appends Evidence |
-| `validation` | `done` | `close --done ["…"]` | controller/user; moves to `done/`; stamps `closed-at`; CHANGELOG line |
-| `validation` | `in-progress` | `close --reject "…"` | evidence insufficient; keeps claim; appends Log |
-| `in-progress` | `blocked` | `block "<reason>"` | reason appended to Log, `note` untouched |
-| `blocked` | `in-progress` | `unblock` | resumes the same claim; `--release` instead returns it to `triaged` |
-| `in-progress` | `triaged` | `release` | drops claim fields (worker died, item reassigned) |
-| `triaged`/`new` | `parked` | `park "<reason>"` | |
-| `parked` | prior status | `unpark` | |
+| any | `in-progress` | `claim` | stamps `claimed-at`, `claimed-by`, `session` (taking over any existing claim); clears `closed-at` |
+| any | `validation` | `deliver --evidence "…"` | stamps `delivered-at`; fills `claimed-at`/`claimed-by` when empty; appends Evidence |
+| any | `done` | `close --done ["…"]` | moves to `done/`; stamps `closed-at`; CHANGELOG line |
+| any | `in-progress` | `close --reject "…"` | reason required; keeps the claim (filling `claimed-at`/`claimed-by` when empty); appends Log |
+| any | `blocked` | `block "<reason>"` | reason appended to Log, `note` untouched; fills claim fields when empty |
+| any | `in-progress` | `unblock` | keeps the claim (filling it when empty) |
+| any | unclaimed | `unblock --release` | drops claim fields; status is `triaged` (workstream item) or `new` (intake item) |
+| any | unclaimed | `release` | drops claim fields; status is `triaged` (workstream item) or `new` (intake item) |
+| any | `parked` | `park "<reason>"` | drops claim fields |
+| any | unclaimed | `unpark` | status is `triaged` (workstream item) or `new` (intake item) |
 | any | `discarded` | `close --discard "…"` | moves to `discarded/`; stamps `closed-at`; CHANGELOG line |
 | any | — | `close --remove "…"` | filed in error; file deleted; CHANGELOG line |
 
 Rules:
-- `set status=…` is refused. Status moves only through the verbs above, so
-  every transition is guarded, stamped, and logged.
+- The status is a record of what is happening, not a gate. Every status verb
+  succeeds from any current status and sets the status the verb means. No
+  verb refuses because of the item's current status, its readiness
+  (`dispatch`, `disposition`, `verify`), or who holds the claim: claiming an
+  item that another handle holds takes it over, claiming a `new` item works
+  and leaves the file in `intake/`, and closing or claiming an archived item
+  moves the file out of (or into) `done/`/`discarded/` to match.
+- Each verb writes every field it normally writes, filling from its own
+  flags when an earlier step was skipped, and clears fields that no longer
+  apply (`closed-at` when an item becomes live again; claim fields on
+  `release`, `park`, `unpark`).
+- When the jump is not the conventional one, the `## Log` line records it:
+  `claim (from new)`, `deliver (from triaged)`, `close --done (from
+  in-progress)`, `claim (taken over from <handle>)`. The conventional
+  predecessors are `triaged` for `claim`, `in-progress` for `deliver`,
+  `block` and `release`, `blocked` for `unblock`, `validation` for
+  `close --done` and `--reject`, `parked` for `unpark`, and `new`/`triaged`
+  for `park`.
+- An intake item (no workstream) that is claimed, delivered or blocked stays
+  in `intake/`; `validate` does not require the triaged field set of it.
+- `--force` on `claim`, `deliver` and `close --done` is accepted and has no
+  effect.
+- Selection stays strict: `list --ready`, `next` and `claim --next` pick only
+  `ready` items.
+- `set status=…` is refused. Status moves only through the verbs above.
 - `set dispatch=…` is refused. Dispatch moves only through `approve`,
   `fast-track`, `unapprove`.
-- `--force` exists on `claim`, `deliver`, `close --done` for the human who
-  knows better; it is logged as forced.
 - Workstream changes after triage go through `set workstream=…` (moves the
   file) as today.
 
@@ -328,7 +350,7 @@ Multiple ids per call. No `--yes` ceremony: the verb is the gate.
 ### 6.5 Working
 
 ```
-anthill backlog claim <id>|--next [--workstream ws] [--by h] [--session s] [--force]
+anthill backlog claim <id>|--next [--workstream ws] [--by h] [--session s] [--force]   # --force: accepted, no effect
 anthill backlog deliver <id> --evidence "…" [--evidence-file f] [--force]
 anthill backlog block <id> "<reason>"
 anthill backlog unblock <id> [--release]
@@ -392,8 +414,9 @@ the full procedure.
 
 The invariant becomes: **controllers own close, approve, and release; a
 worker may only advance the item it holds (`claim` on pickup when the brief
-hands it one, `deliver`, `block`).** The CLI enforces it mechanically with
-the claimant check on `deliver`.
+hands it one, `deliver`, `block`).** The CLI does not enforce it: the
+skills and briefs carry the convention, and the status verbs record whatever
+happened.
 
 ---
 
