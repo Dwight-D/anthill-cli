@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// newTestStore builds an initialized schema-3 .anthill tree (key prefix ANT)
+// newTestStore builds an initialized schema-4 .anthill tree (key prefix ANT)
 // in a temp dir.
 func newTestStore(t *testing.T) *Store {
 	t.Helper()
@@ -21,7 +21,7 @@ func newTestStore(t *testing.T) *Store {
 	if err := os.MkdirAll(filepath.Join(root, ".anthill", "escalations"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ws := "---\nschema: 3\nkey-prefix: ANT\nsweep-order: bugs, cli, dev, process\nnever-implicit:\n---\n"
+	ws := "---\nschema: 4\nkey-prefix: ANT\nsweep-order: bugs, cli, dev, process\nnever-implicit:\n---\n"
 	if err := os.WriteFile(filepath.Join(root, ".anthill", "backlog", "workstreams.md"), []byte(ws), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func writeTriagedItem(t *testing.T, s *Store, n int, slug, changeType, dispositi
 
 func TestValidateChangeTypeVocabularyWarns(t *testing.T) {
 	s := newTestStore(t)
-	writeWorkstreamsFrontmatter(t, s, "schema: 3\nkey-prefix: ANT\nsweep-order: bugs, cli, dev, process\nchange-types: doc, tooling\n")
+	writeWorkstreamsFrontmatter(t, s, "schema: 4\nkey-prefix: ANT\nsweep-order: bugs, cli, dev, process\nchange-types: doc, tooling\n")
 	writeTriagedItem(t, s, 1, "good", "doc", "design")
 	writeTriagedItem(t, s, 2, "bad", "wildcard", "design")
 
@@ -235,7 +235,7 @@ func TestValidateChangeTypeVocabularyWarns(t *testing.T) {
 
 func TestValidateNeverAutoFromConfig(t *testing.T) {
 	s := newTestStore(t)
-	writeWorkstreamsFrontmatter(t, s, "schema: 3\nkey-prefix: ANT\nsweep-order: cli\nchange-types: doc, design\nnever-auto-change-types: design\n")
+	writeWorkstreamsFrontmatter(t, s, "schema: 4\nkey-prefix: ANT\nsweep-order: cli\nchange-types: doc, design\nnever-auto-change-types: design\n")
 	writeTriagedItem(t, s, 1, "auto-design", "design", "auto")
 
 	res, err := s.Validate(false)

@@ -71,7 +71,7 @@ func showPath(t *testing.T, root, ref string) (id, path string) {
 
 // TestMigrateRealItems runs migrate over this installation's real schema-1
 // items (testdata/migrate-v1, copied from the parent .anthill/backlog): the
-// 1 → 2 field mapping followed by the 2 → 3 keying, ending at schema 3.
+// 1 → 2 field mapping followed by the 2 → 3 keying, ending at schema 4.
 func TestMigrateRealItems(t *testing.T) {
 	root := copyFixture(t, "migrate-v1")
 	before := snapshot(t, root)
@@ -102,7 +102,7 @@ func TestMigrateRealItems(t *testing.T) {
 	wantExit(t, r, 0)
 	wantContains(t, r.stdout, "skipped ", "migrate reports the frontmatter-less file")
 	ws := readAll(t, filepath.Join(backlogDir(root), "workstreams.md"))
-	wantContains(t, ws, "schema: 3", "schema stamp")
+	wantContains(t, ws, "schema: 4", "schema stamp")
 	wantContains(t, ws, "key-prefix: ANT", "prefix stamp")
 	// The skipped file is untouched (and keeps its slug name).
 	skipped := filepath.Join(backlogDir(root), "intake", "anthill-claude-language-sanitization-mod-to-defus.md")
@@ -201,7 +201,7 @@ func TestMigrateSchema2ToKeys(t *testing.T) {
 	}
 	wantContains(t, r.stdout, "rewrite sessions/abcd1234-sess.json: item framework-item-keys-ant-74-in-skills-templates → TST-9", "ledger rewrite listed")
 	wantContains(t, r.stdout, "rewrite escalations/2026-11-17-should-panels-wrap.md: item tui-text-wrap-in-panels → TST-4", "escalation rewrite listed")
-	wantContains(t, r.stderr, "would stamp schema: 3, key-prefix: TST", "stamps announced")
+	wantContains(t, r.stderr, "would stamp schema: 4, key-prefix: TST", "stamps announced")
 	for p, c := range before {
 		if readAll(t, p) != c {
 			t.Fatalf("--dry-run modified %s", p)
@@ -215,7 +215,7 @@ func TestMigrateSchema2ToKeys(t *testing.T) {
 	wantExit(t, runIn(t, root, "backlog", "migrate", "--key-prefix", "ZZZ"), 2)
 
 	ws := readAll(t, filepath.Join(backlogDir(root), "workstreams.md"))
-	wantContains(t, ws, "schema: 3", "schema stamp")
+	wantContains(t, ws, "schema: 4", "schema stamp")
 	wantContains(t, ws, "key-prefix: TST", "prefix stamp")
 	if got := strings.TrimSpace(readAll(t, filepath.Join(backlogDir(root), "sequence"))); got != "9" {
 		t.Fatalf("sequence = %q, want 9", got)
@@ -277,7 +277,7 @@ func TestMigrateSchema2ToKeys(t *testing.T) {
 	if strings.TrimSpace(r.stdout) != "" {
 		t.Fatalf("second migrate stdout = %q, want empty", r.stdout)
 	}
-	wantContains(t, r.stderr, "migrated 0 item(s), 9 already on schema 3", "second run summary")
+	wantContains(t, r.stderr, "migrated 0 item(s), 9 already current", "second run summary")
 	for p, c := range mid {
 		if readAll(t, p) != c {
 			t.Fatalf("second migrate modified %s", p)
@@ -442,4 +442,86 @@ func TestPrune(t *testing.T) {
 	if got := newID(t, root, "Next"); got != key(4) {
 		t.Fatalf("new after prune = %s, want %s", got, key(4))
 	}
+}
+
+// v3Tree is a schema-3 tree holding one in-progress item.
+func v3Tree(t *testing.T) string {
+	t.Helper()
+	root := mkTree(t)
+	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
+		"---\nschema: 3\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\n---\n")
+	writeAtStatus(t, root, 1, "live", "in-progress")
+	return root
+}
+
+// TestMigrateV3ToV4 covers spec §5.9: a schema-3 tree is refused until
+// migrated; migrate stamps schema 4 without touching any item file; a second
+// run changes nothing.
+func TestMigrateV3ToV4(t *testing.T) {
+	root := v3Tree(t)
+	item := itemPath(root, "cli", 1, "live")
+	before := readAll(t, item)
+	r := runIn(t, root, "backlog", "validate")
+	wantExit(t, r, 6)
+	wantContains(t, r.stderr, "anthill backlog migrate", "validate stderr")
+
+	r = runIn(t, root, "backlog", "migrate")
+	wantExit(t, r, 0)
+	wantContains(t, r.stderr, "schema: 4", "stamp announced")
+	wantContains(t, readAll(t, filepath.Join(backlogDir(root), "workstreams.md")), "schema: 4", "schema stamp")
+	if readAll(t, item) != before {
+		t.Fatal("v3 to v4 migration must not change item files")
+	}
+	wantExit(t, runIn(t, root, "backlog", "validate"), 0)
+
+	snap := snapshot(t, root)
+	wantExit(t, runIn(t, root, "backlog", "migrate"), 0)
+	for p, c := range snap {
+		if readAll(t, p) != c {
+			t.Fatalf("second migrate modified %s", p)
+		}
+	}
+}
+
+// TestMigrateRefusesWorkWorkstream covers §5.9: a workstream named work
+// (item files directly under backlog/work/) blocks the stamp, even in
+// --dry-run, and nothing changes.
+func TestMigrateRefusesWorkWorkstream(t *testing.T) {
+	root := v3Tree(t)
+	mkDoc(t, root, ".anthill/backlog/work/0002-x.md", "---\ntitle: X\n---\n")
+	ws := filepath.Join(backlogDir(root), "workstreams.md")
+	before := readAll(t, ws)
+	for _, args := range [][]string{{"backlog", "migrate"}, {"backlog", "migrate", "--dry-run"}} {
+		r := runIn(t, root, args...)
+		wantExit(t, r, 6)
+		wantContains(t, r.stderr, "work", "refusal")
+		wantContains(t, r.stderr, "rename", "refusal names the remedy")
+	}
+	if readAll(t, ws) != before {
+		t.Fatal("refused migrate must not stamp")
+	}
+	// Work directories (subdirectories) are fine.
+	root = v3Tree(t)
+	mkDoc(t, root, ".anthill/backlog/work/ANT-1/spec.md", "s\n")
+	wantExit(t, runIn(t, root, "backlog", "migrate"), 0)
+}
+
+// TestNewerSchemaRefused covers §5.8: a tree stamped newer than this CLI is
+// refused by every backlog verb and by migrate with exit 6.
+func TestNewerSchemaRefused(t *testing.T) {
+	root := mkTree(t)
+	writeAtStatus(t, root, 1, "live", "in-progress")
+	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
+		"---\nschema: 9\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\n---\n")
+	for _, args := range [][]string{
+		{"backlog", "list"}, {"backlog", "show", key(1)}, {"backlog", "validate"},
+		{"backlog", "new", "--title", "T", "--value", "v"}, {"backlog", "migrate"},
+		{"backlog", "stage", key(1), "plan"},
+	} {
+		r := runIn(t, root, args...)
+		wantExit(t, r, 6)
+		wantContains(t, r.stderr, "newer than this anthill", strings.Join(args, " "))
+		wantContains(t, r.stderr, "upgrade anthill", strings.Join(args, " "))
+	}
+	wantContains(t, readAll(t, filepath.Join(backlogDir(root), "workstreams.md")), "schema: 9", "stamp untouched")
 }

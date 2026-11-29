@@ -13,7 +13,7 @@ import (
 	"github.com/Dwight-D/anthill-cli/internal/session"
 )
 
-// nowFixture builds a throwaway schema-3 tree (key prefix ANT):
+// nowFixture builds a throwaway schema-4 tree (key prefix ANT):
 //
 //	cli/0001-working-item.md   ANT-1 in-progress, claimed by cli-worker, session 0123456789abcdef
 //	cli/0002-review-item.md    ANT-2 validation, claimed by w2, session fedcba9876543210
@@ -41,7 +41,7 @@ func nowFixture(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(dir, "workstreams.md"), "---\nschema: 3\nkey-prefix: ANT\nsweep-order: cli, bugs\n---\n")
+	write(filepath.Join(dir, "workstreams.md"), "---\nschema: 4\nkey-prefix: ANT\nsweep-order: cli, bugs\n---\n")
 	write(filepath.Join(dir, "cli/0001-working-item.md"), "---\nworkstream: cli\ntitle: Working item\nsummary: Doing the work\nvalue: v\nstatus: in-progress\ndispatch: approved\ndisposition: auto\nverify: go test\nclaimed-by: cli-worker\nsession: 0123456789abcdef\ncreated-at: \"2026-11-01T00:00:00Z\"\n---\n")
 	write(filepath.Join(dir, "cli/0002-review-item.md"), "---\nworkstream: cli\ntitle: Review item\nvalue: v\nstatus: validation\ndispatch: approved\ndisposition: auto\nverify: go test\nclaimed-by: w2\nsession: fedcba9876543210\ndelivered-at: \"2026-11-02T00:00:00Z\"\ncreated-at: \"2026-11-01T00:00:00Z\"\n---\n")
 	write(filepath.Join(dir, "cli/0003-ready-item.md"), "---\nworkstream: cli\ntitle: Ready item\nvalue: v\nstatus: triaged\ndispatch: approved\ndisposition: auto\nverify: go test\ncreated-at: \"2026-11-02T00:00:00Z\"\n---\n")
@@ -286,5 +286,38 @@ func TestNowModeInRoot(t *testing.T) {
 	m = next.(Model)
 	if m.status != "refreshed" {
 		t.Errorf("[r] in Backlog mode = status %q, want refreshed", m.status)
+	}
+}
+
+// TestNowModeStageInStatusCell covers spec §5.6: the status cell of an
+// in-progress row shows the loop stage when set, and a validation row keeps
+// its status text.
+func TestNowModeStageInStatusCell(t *testing.T) {
+	root := nowFixture(t)
+	p := filepath.Join(root, ".anthill", "backlog", "cli", "0001-working-item.md")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged := strings.Replace(string(data), "status: in-progress\n", "status: in-progress\nstage: implement\n", 1)
+	if staged == string(data) {
+		t.Fatal("fixture has no status line to stage")
+	}
+	if err := os.WriteFile(p, []byte(staged), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	n := loadedNow(t, root)
+	for i := 0; i < n.Len(); i++ {
+		row := n.Row(i, 140)
+		switch n.RowID(i) {
+		case "ANT-1":
+			if !strings.Contains(row, "implement") || strings.Contains(row, "in-progress") {
+				t.Errorf("staged in-progress row must show the stage instead of the status: %q", row)
+			}
+		case "ANT-2":
+			if !strings.Contains(row, "validation") {
+				t.Errorf("validation row = %q", row)
+			}
+		}
 	}
 }
