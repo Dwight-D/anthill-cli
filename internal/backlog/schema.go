@@ -201,7 +201,11 @@ func (s *Store) stampKey(key, value string) error {
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	return mdfile.WriteAtomic(path, []byte(stampFrontmatterKey(string(data), key, value)))
+	updated := stampFrontmatterKey(string(data), key, value)
+	if err == nil && updated == string(data) {
+		return nil // unchanged: skip the rewrite to avoid contention
+	}
+	return mdfile.WriteAtomic(path, []byte(updated))
 }
 
 // stampFrontmatterKey sets `key: value` inside content's frontmatter: an
