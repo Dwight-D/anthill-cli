@@ -16,9 +16,9 @@ import (
 )
 
 // ErrNeedsMigration indicates the tree holds items written under an earlier
-// schema (no `schema: 3` stamp in workstreams.md); `anthill backlog migrate`
+// schema (no `schema: 4` stamp in workstreams.md); `anthill backlog migrate`
 // upgrades it.
-var ErrNeedsMigration = errors.New("backlog is not on schema 3: run 'anthill backlog migrate' to upgrade it")
+var ErrNeedsMigration = fmt.Errorf("backlog is not on schema %d: run 'anthill backlog migrate' to upgrade it", CurrentSchema)
 
 // validateForPersist is the per-write gate shared by every write. It rejects
 // writes that would violate the schema at the point of write: missing
@@ -34,7 +34,7 @@ func (s *Store) validateForPersist(it *Item) error {
 	if it.Status == "" {
 		return invalid("status is required")
 	}
-	for _, k := range []string{"status", "dispatch", "disposition", "priority", "reporter", "risk"} {
+	for _, k := range []string{"status", "stage", "dispatch", "disposition", "priority", "reporter", "risk"} {
 		if v := it.Field(k); v != "" && !EnumValues(k)[v] {
 			return invalid("illegal %s %q", k, v)
 		}
@@ -89,7 +89,7 @@ var liveIntakeStatuses = map[string]bool{
 	StatusParked: true, StatusInProgress: true, StatusValidation: true, StatusBlocked: true,
 }
 
-// Validate certifies the backlog tree against the schema-3 rules: frontmatter,
+// Validate certifies the backlog tree against the schema-4 rules: frontmatter,
 // unknown-key, location, enum, required (by stage), disposition-coherence,
 // hint-stripped, escalation-ref, stray-file, filename-form, id-unique (by
 // key number across every directory), former-id-unique, key-prefix-missing,
@@ -181,6 +181,10 @@ func (s *Store) Validate(strict bool) (*ValidateResult, error) {
 		return nil, err
 	}
 
+	if err := s.validateWork(res, prefix); err != nil {
+		return nil, err
+	}
+
 	for n, dirs := range numDirs {
 		if len(dirs) > 1 {
 			res.add(Key{Prefix: prefix, Number: n}.String(), "id-unique", "number %d appears in multiple dirs: %s", n, strings.Join(dirs, ", "))
@@ -268,7 +272,7 @@ func (s *Store) validateFile(res *ValidateResult, data []byte, id, label string,
 	if it.Status != "" && !statuses[it.Status] {
 		res.add(id, "enum", "illegal status %q", it.Status)
 	}
-	for _, k := range []string{"dispatch", "disposition", "priority", "reporter", "risk"} {
+	for _, k := range []string{"stage", "dispatch", "disposition", "priority", "reporter", "risk"} {
 		if v := it.Field(k); v != "" && !EnumValues(k)[v] {
 			res.add(id, "enum", "illegal %s %q", k, v)
 		}
@@ -276,6 +280,11 @@ func (s *Store) validateFile(res *ValidateResult, data []byte, id, label string,
 	if len(declared) > 0 && it.ChangeType != "" && !declared[it.ChangeType] {
 		res.Warnings = append(res.Warnings, Violation{ID: id, Rule: "change-type-vocab",
 			Message: fmt.Sprintf("change-type %q is outside the declared vocabulary", it.ChangeType)})
+	}
+
+	// stage-coherence: a stage belongs to a live claim.
+	if it.Stage != "" && it.Status != StatusInProgress && it.Status != StatusBlocked && it.Status != StatusValidation {
+		res.add(id, "stage-coherence", "stage %s is set while status is %s (want in-progress, blocked or validation)", it.Stage, orDash(it.Status))
 	}
 
 	// required, by stage.

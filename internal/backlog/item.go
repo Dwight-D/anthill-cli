@@ -18,6 +18,7 @@ type Item struct {
 	Value       string `yaml:"value"`
 	Workstream  string `yaml:"workstream,omitempty"`
 	Status      string `yaml:"status"`
+	Stage       string `yaml:"stage,omitempty"`
 	Dispatch    string `yaml:"dispatch,omitempty"`
 	Disposition string `yaml:"disposition,omitempty"`
 	Priority    string `yaml:"priority,omitempty"`

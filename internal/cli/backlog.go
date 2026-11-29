@@ -33,6 +33,9 @@ func (a *App) newBacklogCommand() *cobra.Command {
 		a.newBacklogDispatchVerb("approve", backlog.DispatchApproved, "Approve items for dispatch (user-gated)"),
 		a.newBacklogDispatchVerb("fast-track", backlog.DispatchFastTracked, "Approve items and pin them to the top of every queue (user-gated)"),
 		a.newBacklogDispatchVerb("unapprove", backlog.DispatchProposed, "Return items to dispatch: proposed"),
+		a.newBacklogStage(),
+		a.newBacklogAttach(),
+		a.newBacklogWork(),
 		a.newBacklogClose(),
 		a.newBacklogRenumber(),
 		a.newBacklogValidate(),
@@ -208,6 +211,8 @@ func (a *App) newBacklogSet() *cobra.Command {
 					return validationErr("id is immutable and cannot be set")
 				case k == "status":
 					return validationErr("status moves only through the lifecycle verbs (triage, claim, deliver, block, unblock, release, park, unpark, close)")
+				case k == "stage":
+					return validationErr("stage moves only through 'anthill backlog stage'")
 				case k == "dispatch":
 					return validationErr("dispatch moves only through approve, fast-track, unapprove")
 				case !backlog.IsSettableKey(k):

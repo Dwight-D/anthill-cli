@@ -51,6 +51,8 @@ func (it *Item) Field(key string) string {
 		return it.Workstream
 	case "status":
 		return it.Status
+	case "stage":
+		return it.Stage
 	case "dispatch":
 		return it.Dispatch
 	case "disposition":
@@ -103,7 +105,7 @@ func (it *Item) Field(key string) string {
 
 // FieldNames is every key Field answers, in schema order (the --fields menu).
 var FieldNames = []string{
-	"id", "title", "summary", "value", "workstream", "status", "dispatch",
+	"id", "title", "summary", "value", "workstream", "status", "stage", "dispatch",
 	"disposition", "priority", "reporter", "change-type", "risk", "verify",
 	"source", "hint", "note", "created-at", "triaged-at", "claimed-at",
 	"claimed-by", "session", "delivered-at", "closed-at", "former-id", "path", "ready", "active",

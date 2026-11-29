@@ -14,7 +14,47 @@ import (
 )
 
 // CurrentSchema is the backlog schema version this CLI writes and validates.
-const CurrentSchema = 3
+const CurrentSchema = 4
+
+// ErrSchemaTooNew indicates the tree is stamped with a schema newer than this
+// CLI understands. The CLI maps it to exit 6.
+type ErrSchemaTooNew struct{ Found int }
+
+func (e *ErrSchemaTooNew) Error() string {
+	return fmt.Sprintf("backlog schema %d is newer than this anthill (schema %d); upgrade anthill", e.Found, CurrentSchema)
+}
+
+// CheckSchemaNotNewer returns *ErrSchemaTooNew when the tree's schema stamp is
+// newer than CurrentSchema.
+func (s *Store) CheckSchemaNotNewer() error {
+	v, err := s.SchemaVersion()
+	if err != nil {
+		return err
+	}
+	if v > CurrentSchema {
+		return &ErrSchemaTooNew{Found: v}
+	}
+	return nil
+}
+
+// checkNoWorkWorkstream refuses a tree whose work/ directory holds item files
+// directly: work/ is reserved for work directories, so such a workstream must
+// be renamed first.
+func (s *Store) checkNoWorkWorkstream() error {
+	entries, err := os.ReadDir(filepath.Join(s.dir(), WorkDir))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".md") {
+			return precondition("%s/ holds item files (a workstream named %q); %s is reserved for work directories: rename the workstream first (anthill backlog set <id> workstream=<new>)", WorkDir, WorkDir, WorkDir)
+		}
+	}
+	return nil
+}
 
 // ErrKeyPrefixMissing indicates workstreams.md carries no key-prefix while
 // the tree holds (or is about to hold) items. The CLI maps it to exit 6.

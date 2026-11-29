@@ -15,10 +15,11 @@ func (a *App) newBacklogMigrate() *cobra.Command {
 	var defaultReporter, keyPrefix string
 	cmd := &cobra.Command{
 		Use:   "migrate [--key-prefix XXX]",
-		Short: "Upgrade the backlog to schema 3 (PREFIX-N item keys) and stamp workstreams.md (idempotent)",
+		Short: "Upgrade the backlog to the current schema (PREFIX-N item keys, stage) and stamp workstreams.md (idempotent)",
 		Long: "migrate maps schema-1 fields to schema 2, then keys every item still filed under its slug:\n" +
 			"numbers in created-at order, files renamed to NNNN-<slug>.md, former-id recorded, sessions-ledger\n" +
-			"and escalation references rewritten, sequence and schema: 3 + key-prefix stamped. --key-prefix is\n" +
+			"and escalation references rewritten, sequence and the current schema + key-prefix stamped. Refused when work/ holds item files\n" +
+			"(a workstream named work: rename it first). --key-prefix is\n" +
 			"required when workstreams.md carries no key-prefix; otherwise it must match.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -66,7 +67,7 @@ func (a *App) newBacklogMigrate() *cobra.Command {
 			if res.SchemaStamped || res.PrefixStamped {
 				var keys []string
 				if res.SchemaStamped {
-					keys = append(keys, "schema: 3")
+					keys = append(keys, "schema: "+itoa(backlog.CurrentSchema))
 				}
 				if res.PrefixStamped {
 					keys = append(keys, "key-prefix: "+res.KeyPrefix)
@@ -76,7 +77,7 @@ func (a *App) newBacklogMigrate() *cobra.Command {
 					stamp = "; would stamp " + strings.Join(keys, ", ") + " into workstreams.md"
 				}
 			}
-			a.note("%s %d item(s), %d already on schema 3, %d skipped%s",
+			a.note("%s %d item(s), %d already current, %d skipped%s",
 				verb, len(res.Changed), res.Unchanged, len(res.Skipped), stamp)
 			if len(res.Skipped) > 0 {
 				a.note("skipped files are untouched; fix them by hand, then run 'anthill backlog validate'")

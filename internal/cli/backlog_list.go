@@ -17,7 +17,7 @@ func sortStrings(s []string) { sort.Strings(s) }
 // listFilterKeys are the repeatable, AND-ed (OR within one key) field filters
 // of `backlog list`, in flag order.
 var listFilterKeys = []string{
-	"status", "dispatch", "disposition", "reporter", "priority", "workstream",
+	"status", "stage", "dispatch", "disposition", "reporter", "priority", "workstream",
 	"change-type", "risk", "claimed-by", "session",
 }
 
@@ -105,7 +105,7 @@ func (a *App) newBacklogList() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List items: filter, sort, and choose columns",
-		Long: "Filters are repeatable (OR within a key, AND across keys): --status --dispatch --disposition\n" +
+		Long: "Filters are repeatable (OR within a key, AND across keys): --status --stage --dispatch --disposition\n" +
 			"--reporter --priority --workstream --change-type --risk --claimed-by --session, plus --search.\n" +
 			"Presets: --ready, --active (in-progress + validation), --untriaged (status new), --all (also\n" +
 			"walk done/ and discarded/). Sort: rank (fast-tracked, priority, sweep-order, oldest) |\n" +
