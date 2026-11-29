@@ -114,7 +114,7 @@ func TestStageAnyStatusAnyActor(t *testing.T) {
 		if _, ok := readFrontmatter(t, findAny(t, root, n))["stage"]; ok {
 			t.Fatalf("%s: --clear must remove stage", st)
 		}
-		wantFilePresent(t, filepath.Join(workDirOf(root, n), ".gitignore"))
+		wantFilePresent(t, filepath.Join(backlogDir(root), "work", ".gitignore"))
 	}
 }
 
