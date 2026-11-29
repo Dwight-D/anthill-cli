@@ -58,6 +58,33 @@ over any held claim; it needs no `--force`. These checks are the controller's:
 Gate overrides only when the user asked or granted it (e.g. `gates.spec:
 'agent'` on `build` to have a brief spec reviewed).
 
+## Choosing models
+
+Each role runs on a default model:
+
+| Role | Model |
+|---|---|
+| lead | sonnet |
+| explorer, test-runner | haiku |
+| researcher, spec-writer, reviewer | opus |
+| implementer, test-writer | sonnet |
+
+The launch arguments `models` and `efforts` override a role's model or effort
+for that one run. Each is an object mapping a role name to a value (`efforts`
+values: `low`, `medium`, `high`, `xhigh`, `max`). An unknown role name or an
+empty value blocks the launch with `bad args`.
+
+- `preset: 'spec', models: { 'spec-writer': 'fable' }` — a different model
+  writes the spec.
+- `preset: 'spec', models: { 'spec-writer': 'sonnet' }` — a cheaper spec
+  writer.
+- `preset: 'build', models: { implementer: 'opus' }` with no spec slot
+  filled — the spec is brief, so the implementer does the design work and
+  runs on a stronger model.
+
+Set `models` or `efforts` only on the user's instruction or a standing
+preference recorded in the agenda; otherwise launch with the defaults.
+
 ## 4. Launch
 
 Call the Workflow tool with name `anthill-claude:task-loop` and

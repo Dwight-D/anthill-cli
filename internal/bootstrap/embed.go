@@ -14,7 +14,7 @@ import (
 // .anthill/framework.md synced-through by `scaffold`, and compared by `sync`
 // and `doctor`. tools/vendor.ps1 re-vendors template/ and updates this before
 // a tagged CLI release.
-const TemplateRef = "08b7743fcb69529a7d57fd8d1443fc9b068c81cc"
+const TemplateRef = "3f9bf8cc90296c6db617200c6377d56f40d017f9"
 
 // TemplateRepo is the upstream framework home the payload is vendored from.
 const TemplateRepo = "https://github.com/Dwight-D/anthill"

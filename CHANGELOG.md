@@ -2,9 +2,27 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+### Fixed — parallel `backlog new` is reliable on Windows (ANT-14)
+
+Key allocation in `Store.New` is serialized with a cross-process lock, and
+atomic writes retry the rename under contention (40 attempts, backoff capped at
+50 ms), so concurrent `anthill backlog new` processes each get a distinct key.
+
+### Fixed — `tools/vendor.ps1` runs from any shell (ANT-15)
+
+The script calls the Windows `tar.exe` by full path (`%SystemRoot%\System32`),
+so a Git Bash `tar` earlier on PATH does not break it.
+
+### Changed — embedded template re-vendored at anthill-fw `3f9bf8c`
+
+The `delegate` skill documents the task loop's `models` and `efforts` launch
+arguments. Consumer action: `anthill sync`.
+
 ## 0.3.2 — 2026-11-29
 
-### Changed � embedded template re-vendored at anthill-fw `08b7743`
+### Changed — embedded template re-vendored at anthill-fw `08b7743`
 
 The template drops the `wake-up`, `dispatch-loop` and `escalate` skills and the
 `.anthill/dispatch/control.md` and `ledger.md` files, and shortens
@@ -15,7 +33,7 @@ directories and dispatch files by hand.
 
 ## 0.3.1 — 2026-11-29
 
-### Changed � embedded template re-vendored at anthill-fw `8032d12`
+### Changed — embedded template re-vendored at anthill-fw `8032d12`
 
 Updates the `supervisor` skill. Consumer action: `anthill sync`.
 
@@ -62,7 +80,7 @@ step would have written and clearing fields that no longer apply.
 - Unchanged: `list --ready`, `next`, `claim --next`, `approve`,
   `fast-track`, `unapprove`, and the refusal of `set status=`/`set dispatch=`.
 
-### Changed � embedded template re-vendored at anthill-fw `73c8ad0`
+### Changed — embedded template re-vendored at anthill-fw `73c8ad0`
 
 The template carries the task-loop framework: the `delegate` skill, the
 `.anthill/task-loop/bindings.md` project-config file, backlog schema 4 in
