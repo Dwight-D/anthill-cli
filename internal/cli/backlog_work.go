@@ -11,12 +11,12 @@ import (
 
 func (a *App) newBacklogStage() *cobra.Command {
 	var by string
-	var clear, force bool
+	var clear bool
 	cmd := &cobra.Command{
 		Use:   "stage <id> <stage> | <id> --clear",
-		Short: "Set or clear the task-loop stage of an in-progress item (claimant only)",
+		Short: "Set or clear the task-loop stage of an item",
 		Long: "Stages: " + strings.Join(backlog.StageNames(), ", ") + ".\n" +
-			"The item must be in-progress and the caller must be its claimant unless --force.\n" +
+			"Succeeds from any status and whoever holds the claim.\n" +
 			"Creates the item's work directory. Setting the current value again is a no-op.",
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -33,7 +33,7 @@ func (a *App) newBacklogStage() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			changed, err := store.SetStage(it, stage, clear, by, force)
+			changed, err := store.SetStage(it, stage, clear, by)
 			if err != nil {
 				return wrapStoreErr(err)
 			}
@@ -48,7 +48,6 @@ func (a *App) newBacklogStage() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&clear, "clear", false, "clear the stage")
 	cmd.Flags().StringVar(&by, "by", "", "caller handle (default: $ANTHILL_ACTOR, else role:session, else OS user)")
-	cmd.Flags().BoolVar(&force, "force", false, "set the stage on behalf of another claimant")
 	return cmd
 }
 

@@ -205,7 +205,7 @@ How each verb treats `stage`:
 
 Every path that drops the claim clears the stage in one place. `validate`
 reports a stage on an item whose status is not `in-progress`, `blocked` or
-`validation` (`stage-coherence`).
+`validation` (the warning `stage-coherence`; no verb refuses a status jump).
 
 The work directory of an item is `.anthill/backlog/work/<KEY>/`, holding
 slot files `<slot>.md` for the slots `instructions`, `requirements`,
@@ -390,8 +390,8 @@ anthill backlog unblock <id> [--release]
 anthill backlog release <id>
 anthill backlog park <id> "<reason>" / unpark <id>
 anthill backlog close <id> --done ["…"] | --reject "…" | --discard "…" | --remove "…"
-anthill backlog stage <id> <stage> [--by h] [--force]   # item must be in-progress; caller must be the claimant unless --force
-anthill backlog stage <id> --clear [--by h] [--force]
+anthill backlog stage <id> <stage> [--by h]   # any status, any claimant
+anthill backlog stage <id> --clear [--by h]
 anthill backlog attach <id> <slot> <path> [--replace]    # slots: instructions requirements research context spec
 anthill backlog attach <id> <slot> --detach
 anthill backlog work <id> [--init] [--clear <slot>]… [--json]
@@ -401,9 +401,8 @@ anthill backlog set <id> key=value …    free fields only: title summary value 
 ```
 
 `stage` sets or clears the stage (§2.2) and creates the work directory. An
-unknown stage exits 3; a status other than `in-progress`, or a caller who is
-not the claimant (without `--force`), exits 6. Setting the current value is a
-no-op (exit 0, no Log line). Otherwise it appends the Log line `stage <value>
+unknown stage exits 3; it succeeds from any status and whoever holds the
+claim. Setting the current value is a no-op (exit 0, no Log line). Otherwise it appends the Log line `stage <value>
 by <actor>` (`stage cleared by <actor>`).
 
 `attach` points an attachable slot at a document: `<path>` (relative to the
@@ -412,14 +411,14 @@ when missing, 3 when outside) and is stored root-relative. A present
 `<slot>.md` exits 5 unless `--replace`, which moves it to `history/` first;
 an existing `<slot>.attach` is overwritten. `api`, `tests` and `test-report`
 are not attachable (exit 3). `--detach` removes the attachment (exit 4 when
-absent). Terminal items exit 6; there is no claimant check. Logs `attach
+absent). It succeeds from any status and whoever holds the claim. Logs `attach
 <slot> <path>` (`detach <slot>`).
 
 `work` reports the work directory and is read-only by default (a terminal
 item still reads). `--init` creates the directory and `work/.gitignore`.
 `--clear <slot>` (repeatable) moves the slot's `.md` and `.attach` to
 `history/<slot>.<n>.md` (`<n>` the next free integer) and logs `work --clear
-<slot>`; terminal items exit 6. Unknown item or slot: exit 4 / 3. `--json`:
+<slot>`; it succeeds from any status. Unknown item or slot: exit 4 / 3. `--json`:
 
 ```json
 {
@@ -459,7 +458,7 @@ anthill session link|touch|list|prune    §5
 `validate` and `doctor` apply the key rules of
 [`ITEM_KEYS_SPEC.md`](ITEM_KEYS_SPEC.md) §3.3 as well: `key-prefix-missing`,
 `key-prefix-invalid`, `filename-form`, `id-unique` (by number across every
-directory), `former-id-unique`. Task-loop rules: `stage-coherence` (a stage on an item
+directory), `former-id-unique`. Task-loop rules: the warning `stage-coherence` (a stage on an item
 that is not `in-progress`, `blocked` or `validation`), `slot-conflict` (a slot
 with both `.md` and `.attach`), `attach-target` (an `.attach` whose target is
 missing) and the warning `work-orphan` (a `work/<dir>` that resolves to no

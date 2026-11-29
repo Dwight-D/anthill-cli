@@ -9,8 +9,8 @@ Release notes for the Anthill CLI. Newest first.
 - Item frontmatter gains the optional `stage` (`plan`, `research`,
   `research-review`, `explore`, `spec`, `spec-review`, `implement`,
   `write-tests`, `run-tests`, `deliver`, `escalated`), written only by
-  `anthill backlog stage <id> <stage> [--clear] [--by h] [--force]` (item
-  must be in-progress, caller the claimant). `set stage=` is refused. The
+  `anthill backlog stage <id> <stage> [--clear] [--by h]` (any status, any
+  claimant). `set stage=` is refused. The
   stage is cleared by `release`, `unblock --release`, `park`, `unpark`,
   `close --done` and `close --discard`.
 - `anthill backlog attach <id> <slot> <path> [--replace|--detach]` and
@@ -18,8 +18,8 @@ Release notes for the Anthill CLI. Newest first.
   per-item work directory `.anthill/backlog/work/<KEY>/`; `work/` is reserved
   (never a workstream).
 - `show`, `list --stage`, `--fields stage` and the TUI Now mode (status cell
-  shows the stage) display it; `validate` gains `stage-coherence`,
-  `slot-conflict`, `attach-target` and the warning `work-orphan`.
+  shows the stage) display it; `validate` gains the warning
+  `stage-coherence`, `slot-conflict`, `attach-target` and the warning `work-orphan`.
 - **Schema 4.** Run `anthill backlog migrate` (stamps `schema: 4`; refused if
   `work/` holds item files, i.e. a workstream named `work`). A schema-3 CLI
   reads a schema-4 tree as needing migration, and its `migrate` would

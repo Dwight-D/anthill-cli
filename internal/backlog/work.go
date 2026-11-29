@@ -277,27 +277,17 @@ func checkSlot(slot string) error {
 	return nil
 }
 
-func (it *Item) requireLive(what string) error {
-	if it.Terminal() {
-		return precondition("item %s is %s (archived); %s refused", it.ID, it.Status, what)
-	}
-	return nil
-}
-
 // InitWork creates the item's work directory (and work/.gitignore).
 func (s *Store) InitWork(it *Item) error { return s.EnsureWorkDir(it) }
 
 // ClearSlots moves each named slot's .md and .attach into history/ and logs one
 // line per slot that held something. It reports the slots that were moved.
-// Terminal items are refused.
+// It succeeds from any status.
 func (s *Store) ClearSlots(it *Item, slots []string, by string) ([]string, error) {
 	for _, slot := range slots {
 		if err := checkSlot(slot); err != nil {
 			return nil, err
 		}
-	}
-	if err := it.requireLive("work --clear"); err != nil {
-		return nil, err
 	}
 	dir := s.WorkDirPath(it)
 	var moved []string
@@ -330,7 +320,7 @@ func (s *Store) ClearSlots(it *Item, slots []string, by string) ([]string, error
 // absolute path (or relative to the process CWD); it must be a regular file
 // inside the installation root. An existing <slot>.md is refused (conflict)
 // unless replace, which moves it to history/ first. An existing <slot>.attach
-// is overwritten. Terminal items are refused. It returns the stored
+// is overwritten. It succeeds from any status. It returns the stored
 // root-relative path.
 func (s *Store) Attach(it *Item, slot, path string, replace bool, by string) (string, error) {
 	if err := checkSlot(slot); err != nil {
@@ -338,9 +328,6 @@ func (s *Store) Attach(it *Item, slot, path string, replace bool, by string) (st
 	}
 	if !IsAttachableSlot(slot) {
 		return "", invalid("slot %s cannot be attached (attachable: instructions, requirements, research, context, spec)", slot)
-	}
-	if err := it.requireLive("attach"); err != nil {
-		return "", err
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -388,17 +375,14 @@ func (s *Store) Attach(it *Item, slot, path string, replace bool, by string) (st
 	return rel, s.Save(it)
 }
 
-// Detach removes a slot's .attach file (not-found when absent). Terminal items
-// are refused.
+// Detach removes a slot's .attach file (not-found when absent). It succeeds
+// from any status.
 func (s *Store) Detach(it *Item, slot, by string) error {
 	if err := checkSlot(slot); err != nil {
 		return err
 	}
 	if !IsAttachableSlot(slot) {
 		return invalid("slot %s cannot be attached (attachable: instructions, requirements, research, context, spec)", slot)
-	}
-	if err := it.requireLive("attach --detach"); err != nil {
-		return err
 	}
 	p := filepath.Join(s.WorkDirPath(it), slot+".attach")
 	if err := os.Remove(p); err != nil {
@@ -411,23 +395,18 @@ func (s *Store) Detach(it *Item, slot, by string) error {
 	return s.Save(it)
 }
 
-// SetStage sets (stage != "") or clears (clear) the item's stage. The item
-// must be in-progress, and the caller (ResolveActor(by)) must be its claimant
-// unless force. Setting the current value is a no-op (changed false, no Log
-// line). The work directory is created. Unknown stages are a validation error.
-func (s *Store) SetStage(it *Item, stage string, clear bool, by string, force bool) (bool, error) {
+// SetStage sets (stage != "") or clears (clear) the item's stage. It succeeds
+// from any status and whoever holds the claim; the actor (ResolveActor(by)) is
+// recorded in the Log line. Setting the current value is a no-op (changed
+// false, no Log line). The work directory is created. Unknown stages are a
+// validation error.
+func (s *Store) SetStage(it *Item, stage string, clear bool, by string) (bool, error) {
 	if clear {
 		stage = ""
 	} else if !stages[stage] {
 		return false, invalid("unknown stage %q (one of %s)", stage, strings.Join(StageNames(), ", "))
 	}
-	if it.Status != StatusInProgress {
-		return false, precondition("item %s is %s; stage applies to an in-progress item", it.ID, it.Status)
-	}
 	actor := ResolveActor(by)
-	if !force && it.ClaimedBy != "" && actor != it.ClaimedBy {
-		return false, precondition("item %s is claimed by %s, not %s (use --force to override)", it.ID, it.ClaimedBy, actor)
-	}
 	if err := s.EnsureWorkDir(it); err != nil {
 		return false, err
 	}

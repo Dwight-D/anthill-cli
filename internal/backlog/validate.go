@@ -284,7 +284,8 @@ func (s *Store) validateFile(res *ValidateResult, data []byte, id, label string,
 
 	// stage-coherence: a stage belongs to a live claim.
 	if it.Stage != "" && it.Status != StatusInProgress && it.Status != StatusBlocked && it.Status != StatusValidation {
-		res.add(id, "stage-coherence", "stage %s is set while status is %s (want in-progress, blocked or validation)", it.Stage, orDash(it.Status))
+		res.Warnings = append(res.Warnings, Violation{ID: id, Rule: "stage-coherence",
+			Message: fmt.Sprintf("stage %s is set while status is %s (want in-progress, blocked or validation)", it.Stage, orDash(it.Status))})
 	}
 
 	// required, by stage.
