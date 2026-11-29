@@ -2,6 +2,7 @@ package backlog
 
 import (
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -48,13 +49,6 @@ func (it *Item) appendLog(verb, actor, session, detail string) {
 // appendSection appends text to a named body section.
 func (it *Item) appendSection(heading, text string) {
 	it.Body = mdfile.AppendToSection(it.Body, heading, strings.TrimSpace(text), SectionOrder)
-}
-
-func forcedVerb(verb string, forced bool) string {
-	if forced {
-		return verb + " (forced)"
-	}
-	return verb
 }
 
 // TriagedRequired is the field set a triaged item must carry (§6.3).
@@ -128,29 +122,61 @@ func (s *Store) checkDispositionCoherence(it *Item) error {
 	return nil
 }
 
-// Claim performs triaged → in-progress with a compare-and-set on status. A
-// non-ready triaged item, or reclaiming an in-progress item, needs force. It
-// stamps claimed-at, claimed-by (ResolveActor(by)) and session
-// (ResolveSession(session)).
-func (s *Store) Claim(it *Item, by, session string, force bool) (*Item, error) {
-	forced := false
-	switch it.Status {
-	case StatusInProgress:
-		if !force {
-			return nil, fmt.Errorf("%w: item %s is already claimed (in-progress) by %s; use --force to reclaim an orphan",
-				ErrConflict, it.ID, orDash(it.ClaimedBy))
+// jumpVerb returns verb, suffixed with "(from <status>)" when the item's
+// current status is not one of the conventional predecessors for the verb.
+func jumpVerb(verb string, it *Item, conventional ...string) string {
+	for _, c := range conventional {
+		if it.Status == c {
+			return verb
 		}
-		forced = true
-	case StatusTriaged:
-		if !it.Ready() {
-			if !force {
-				return nil, precondition("item %s is not ready (needs dispatch approved/fast-tracked, disposition auto, and a real verify); use --force to override", it.ID)
-			}
-			forced = true
-		}
-	default:
-		return nil, precondition("item %s is %s; only a triaged item can be claimed", it.ID, it.Status)
 	}
+	return verb + " (from " + orDash(it.Status) + ")"
+}
+
+// leaveArchive clears closed-at once an item is live again.
+func leaveArchive(it *Item) {
+	it.ClosedAt = ""
+}
+
+// ensureClaim fills the claim fields an in-progress, blocked or validation
+// item carries when an earlier step was skipped.
+func ensureClaim(it *Item, by string) {
+	if it.ClaimedAt == "" {
+		it.ClaimedAt = Stamp()
+	}
+	if it.ClaimedBy == "" {
+		it.ClaimedBy = by
+	}
+}
+
+// liveDir is the directory a live (non-archived) item belongs in: its
+// workstream directory, or intake when it has none.
+func (s *Store) liveDir(it *Item) string {
+	if it.Workstream != "" {
+		return s.wsDir(it.Workstream)
+	}
+	return s.intakeDir()
+}
+
+// saveLive writes a live item; an item that sits in an archive directory is
+// moved back to its workstream (or intake) directory.
+func (s *Store) saveLive(it *Item) error {
+	if it.Path != "" {
+		d := filepath.Dir(it.Path)
+		if d == s.doneDir() || d == s.discardedDir() {
+			return s.relocate(it, s.liveDir(it))
+		}
+	}
+	return s.Save(it)
+}
+
+// Claim sets status in-progress from any current status. Claiming an item
+// held by another handle takes it over. It stamps claimed-at, claimed-by
+// (ResolveActor(by)) and session (ResolveSession(session)). force is accepted
+// and ignored. The only refusal is a concurrent change of the item between
+// the caller's read and this write.
+func (s *Store) Claim(it *Item, by, session string, force bool) (*Item, error) {
+	_ = force
 	expected := it.Status
 	fresh, err := s.Find(it.ID)
 	if err != nil {
@@ -159,12 +185,18 @@ func (s *Store) Claim(it *Item, by, session string, force bool) (*Item, error) {
 	if fresh.Status != expected {
 		return nil, fmt.Errorf("%w: item %s changed under us (expected %s, found %s)", ErrConflict, it.ID, expected, fresh.Status)
 	}
+	actor := ResolveActor(by)
+	verb := jumpVerb("claim", fresh, StatusTriaged)
+	if fresh.Status == StatusInProgress && fresh.ClaimedBy != "" && fresh.ClaimedBy != actor {
+		verb = "claim (taken over from " + fresh.ClaimedBy + ")"
+	}
+	leaveArchive(fresh)
 	fresh.Status = StatusInProgress
 	fresh.ClaimedAt = Stamp()
-	fresh.ClaimedBy = ResolveActor(by)
+	fresh.ClaimedBy = actor
 	fresh.Session = ResolveSession(session)
-	fresh.appendLog(forcedVerb("claim", forced), fresh.ClaimedBy, fresh.Session, "")
-	if err := s.Save(fresh); err != nil {
+	fresh.appendLog(verb, fresh.ClaimedBy, fresh.Session, "")
+	if err := s.saveLive(fresh); err != nil {
 		return nil, err
 	}
 	return fresh, nil
@@ -177,95 +209,97 @@ func orDash(s string) string {
 	return s
 }
 
-// Deliver performs in-progress → validation. Only the claimant may deliver
-// (caller identity is ResolveActor(by)) unless force. evidence is appended to
-// "## Evidence".
+// Deliver sets status validation from any current status, stamping
+// delivered-at and filling claim fields left empty. evidence is appended to
+// "## Evidence". force is accepted and ignored.
 func (s *Store) Deliver(it *Item, by, evidence string, force bool) error {
-	if it.Status != StatusInProgress {
-		return precondition("item %s is %s; only an in-progress item can be delivered", it.ID, it.Status)
-	}
+	_ = force
 	caller := ResolveActor(by)
-	forced := false
-	if it.ClaimedBy != "" && caller != it.ClaimedBy {
-		if !force {
-			return precondition("item %s is claimed by %s, not %s; only the claimant may deliver (use --force to override)", it.ID, it.ClaimedBy, caller)
-		}
-		forced = true
-	}
+	verb := jumpVerb("deliver", it, StatusInProgress)
 	ts := Stamp()
+	leaveArchive(it)
 	it.Status = StatusValidation
+	ensureClaim(it, caller)
 	it.DeliveredAt = ts
 	it.appendSection("Evidence", "**"+ts+"** — "+caller+"\n"+strings.TrimSpace(evidence))
-	it.appendLog(forcedVerb("deliver", forced), caller, "", "")
-	return s.Save(it)
+	it.appendLog(verb, caller, "", "")
+	return s.saveLive(it)
 }
 
-// Block performs in-progress → blocked; reason is logged, note is untouched.
+// Block sets status blocked from any current status; reason is logged, note
+// is untouched.
 func (s *Store) Block(it *Item, reason, by string) error {
-	if it.Status != StatusInProgress {
-		return precondition("item %s is %s; only an in-progress item can be blocked", it.ID, it.Status)
-	}
+	actor := ResolveActor(by)
+	verb := jumpVerb("block", it, StatusInProgress)
+	leaveArchive(it)
 	it.Status = StatusBlocked
-	it.appendLog("block", ResolveActor(by), "", reason)
-	return s.Save(it)
+	ensureClaim(it, actor)
+	it.appendLog(verb, actor, "", reason)
+	return s.saveLive(it)
 }
 
-// Unblock performs blocked → in-progress (same claim), or blocked → triaged
-// dropping the claim when release is set.
+// Unblock sets status in-progress (keeping the claim), or the unclaimed state
+// dropping the claim when release is set, from any current status.
 func (s *Store) Unblock(it *Item, release bool, by string) error {
-	if it.Status != StatusBlocked {
-		return precondition("item %s is %s; only a blocked item can be unblocked", it.ID, it.Status)
-	}
+	actor := ResolveActor(by)
+	leaveArchive(it)
 	if release {
-		it.Status = StatusTriaged
-		clearClaim(it)
-		it.appendLog("unblock --release", ResolveActor(by), "", "")
+		verb := jumpVerb("unblock --release", it, StatusBlocked)
+		setUnclaimed(it)
+		it.appendLog(verb, actor, "", "")
 	} else {
+		verb := jumpVerb("unblock", it, StatusBlocked)
 		it.Status = StatusInProgress
-		it.appendLog("unblock", ResolveActor(by), "", "")
+		ensureClaim(it, actor)
+		it.appendLog(verb, actor, "", "")
 	}
-	return s.Save(it)
+	return s.saveLive(it)
+}
+
+// setUnclaimed returns an item to the unclaimed state: triaged in a
+// workstream, new in intake. Claim fields are dropped.
+func setUnclaimed(it *Item) {
+	if it.Workstream == "" {
+		it.Status = StatusNew
+	} else {
+		it.Status = StatusTriaged
+	}
+	clearClaim(it)
 }
 
 func clearClaim(it *Item) {
 	it.ClaimedAt, it.ClaimedBy, it.Session = "", "", ""
 }
 
-// Release performs in-progress → triaged, dropping the claim fields.
+// Release returns the item to the unclaimed state (triaged, or new in intake),
+// dropping the claim fields, from any current status.
 func (s *Store) Release(it *Item, by string) error {
-	if it.Status != StatusInProgress {
-		return precondition("item %s is %s; only an in-progress item can be released", it.ID, it.Status)
-	}
+	verb := jumpVerb("release", it, StatusInProgress)
 	prev := it.ClaimedBy
-	it.Status = StatusTriaged
-	clearClaim(it)
-	it.appendLog("release", ResolveActor(by), "", "was claimed by "+orDash(prev))
-	return s.Save(it)
+	leaveArchive(it)
+	setUnclaimed(it)
+	it.appendLog(verb, ResolveActor(by), "", "was claimed by "+orDash(prev))
+	return s.saveLive(it)
 }
 
-// Park performs new|triaged → parked.
+// Park sets status parked from any current status, dropping the claim fields.
 func (s *Store) Park(it *Item, reason, by string) error {
-	if it.Status != StatusNew && it.Status != StatusTriaged {
-		return precondition("item %s is %s; only a new or triaged item can be parked", it.ID, it.Status)
-	}
+	verb := jumpVerb("park", it, StatusNew, StatusTriaged)
+	leaveArchive(it)
 	it.Status = StatusParked
-	it.appendLog("park", ResolveActor(by), "", reason)
-	return s.Save(it)
+	clearClaim(it)
+	it.appendLog(verb, ResolveActor(by), "", reason)
+	return s.saveLive(it)
 }
 
-// Unpark returns a parked item to its prior status: new when it sits in
-// intake (no workstream), triaged otherwise.
+// Unpark returns an item to the unclaimed state from any current status: new
+// when it sits in intake (no workstream), triaged otherwise.
 func (s *Store) Unpark(it *Item, by string) error {
-	if it.Status != StatusParked {
-		return precondition("item %s is %s; only a parked item can be unparked", it.ID, it.Status)
-	}
-	if it.Workstream == "" {
-		it.Status = StatusNew
-	} else {
-		it.Status = StatusTriaged
-	}
-	it.appendLog("unpark → "+it.Status, ResolveActor(by), "", "")
-	return s.Save(it)
+	verb := jumpVerb("unpark", it, StatusParked)
+	leaveArchive(it)
+	setUnclaimed(it)
+	it.appendLog(verb+" → "+it.Status, ResolveActor(by), "", "")
+	return s.saveLive(it)
 }
 
 // dispatchVerb names the verb that sets each dispatch value.
@@ -323,16 +357,18 @@ const (
 	CloseRemove  = "remove"
 )
 
-// Close applies one close mode:
+// Close applies one close mode from any current status:
 //
-//	done    validation → done; archived in done/ (force: from any live status)
-//	reject  validation → in-progress, keeping the claim (reason required)
-//	discard any live status → discarded; archived in discarded/
-//	remove  any status → file deleted
+//	done    → done; archived in done/
+//	reject  → in-progress, keeping (or filling) the claim (reason required)
+//	discard → discarded; archived in discarded/
+//	remove  → file deleted
 //
 // done, discard and remove file one CHANGELOG line (reason, or the title).
-// It reports whether a CHANGELOG line was written.
+// force is accepted and ignored. It reports whether a CHANGELOG line was
+// written.
 func (s *Store) Close(it *Item, mode, reason, by string, force bool) (bool, error) {
+	_ = force
 	actor := ResolveActor(by)
 	logText := oneLine(reason)
 	if logText == "" {
@@ -340,37 +376,29 @@ func (s *Store) Close(it *Item, mode, reason, by string, force bool) (bool, erro
 	}
 	switch mode {
 	case CloseDone:
-		forced := false
-		if it.Status != StatusValidation {
-			if !force || it.Terminal() {
-				return false, precondition("item %s is %s; only an item in validation can be closed --done", it.ID, it.Status)
-			}
-			forced = true
-		}
+		verb := jumpVerb("close --done", it, StatusValidation)
 		it.Status = StatusDone
 		it.ClosedAt = Stamp()
-		it.appendLog(forcedVerb("close --done", forced), actor, "", reason)
+		it.appendLog(verb, actor, "", reason)
 		if err := s.relocate(it, s.doneDir()); err != nil {
 			return false, err
 		}
 		return true, s.AppendChangelog(it.ID, "done", logText)
 	case CloseReject:
-		if it.Status != StatusValidation {
-			return false, precondition("item %s is %s; only an item in validation can be rejected", it.ID, it.Status)
-		}
 		if strings.TrimSpace(reason) == "" {
 			return false, invalid("close --reject requires a reason")
 		}
+		verb := jumpVerb("close --reject", it, StatusValidation)
+		leaveArchive(it)
 		it.Status = StatusInProgress
-		it.appendLog("close --reject", actor, "", reason)
-		return false, s.Save(it)
+		ensureClaim(it, actor)
+		it.appendLog(verb, actor, "", reason)
+		return false, s.saveLive(it)
 	case CloseDiscard:
-		if it.Terminal() {
-			return false, precondition("item %s is already %s", it.ID, it.Status)
-		}
+		verb := jumpVerb("close --discard", it, StatusNew, StatusTriaged, StatusInProgress, StatusValidation, StatusBlocked, StatusParked)
 		it.Status = StatusDiscarded
 		it.ClosedAt = Stamp()
-		it.appendLog("close --discard", actor, "", reason)
+		it.appendLog(verb, actor, "", reason)
 		if err := s.relocate(it, s.discardedDir()); err != nil {
 			return false, err
 		}
