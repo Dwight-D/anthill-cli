@@ -6,7 +6,7 @@
 #
 # Replaces internal/bootstrap/template/ with every tracked file at the ref,
 # minus the framework home's own docs (README, INSTALLATION, CLAUDE, CLI_SPEC,
-# BOOTSTRAP, CHANGELOG), which are fetched from upstream, not scaffolded.
+# BOOTSTRAP, CHANGELOG) and its git plumbing (.gitattributes, .githooks), which are fetched from upstream, not scaffolded.
 # Refuses when the ref is not on origin (consumers resolve it upstream).
 # Leaves the result uncommitted: review the diff, add a CHANGELOG entry,
 # commit, then release with tools/release.ps1.
@@ -17,7 +17,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $fw = Join-Path (Split-Path -Parent $repo) 'anthill-fw'
 $templateDir = Join-Path $repo 'internal\bootstrap\template'
 $embedFile = Join-Path $repo 'internal\bootstrap\embed.go'
-$excluded = @('README.md', 'INSTALLATION.md', 'CLAUDE.md', 'CLI_SPEC.md', 'BOOTSTRAP.md', 'CHANGELOG.md')
+$excluded = @('README.md', 'INSTALLATION.md', 'CLAUDE.md', 'CLI_SPEC.md', 'BOOTSTRAP.md', 'CHANGELOG.md', '.gitattributes', '.githooks')
 
 function Fail([string]$msg) {
     Write-Host "vendor: FAILED - $msg"
@@ -43,7 +43,7 @@ try {
     if (-not (Test-Path $winTar)) { Fail "Windows tar not found at $winTar" }
     & $winTar -xf $tar -C $out
     if ($LASTEXITCODE -ne 0) { Fail "tar extract failed" }
-    foreach ($f in $excluded) { Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $out $f) }
+    foreach ($f in $excluded) { Remove-Item -Force -Recurse -ErrorAction SilentlyContinue (Join-Path $out $f) }
 
     if (Test-Path $templateDir) { Remove-Item -Recurse -Force $templateDir }
     Move-Item $out $templateDir
