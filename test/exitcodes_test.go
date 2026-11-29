@@ -40,20 +40,19 @@ func TestExitCodeTable(t *testing.T) {
 		wantExit(t, r, 4)
 	})
 
-	t.Run("code5_conflict_double_claim", func(t *testing.T) {
+	t.Run("code5_conflict_renumber_taken", func(t *testing.T) {
 		root := mkTree(t)
-		f := readyFields("Ec5 item", "cli")
-		f["status"] = "in-progress"
-		f["claimed-at"] = "2026-07-20T10:00:00Z"
-		writeItem(t, root, "cli", 1, "ec5-item", f, "body")
-		r := runIn(t, root, "backlog", "claim", key(1))
+		writeItem(t, root, "cli", 1, "ec5-a", readyFields("Ec5 a", "cli"), "body")
+		writeItem(t, root, "cli", 2, "ec5-b", readyFields("Ec5 b", "cli"), "body")
+		r := runIn(t, root, "backlog", "renumber", "1", "--to", "2")
 		wantExit(t, r, 5)
 	})
 
-	t.Run("code6_precondition_close_unclaimed", func(t *testing.T) {
+	t.Run("code6_precondition_triage_not_new", func(t *testing.T) {
 		root := mkTree(t)
 		writeItem(t, root, "cli", 1, "ec6-item", readyFields("Ec6 item", "cli"), "body")
-		r := runIn(t, root, "backlog", "close", key(1), "--done") // not claimed
+		r := runIn(t, root, "backlog", "triage", key(1), "workstream=cli", "summary=s", "change-type=doc",
+			"risk=additive", "verify=go test ./...", "disposition=auto")
 		wantExit(t, r, 6)
 	})
 }

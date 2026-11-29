@@ -46,7 +46,7 @@ var violationCases = []violationCase{
 		writeItem(t, root, "cli", 3, "misplaced", readyFields("M", "dev"), "")
 	}},
 	{"location", key(4), func(t *testing.T, root string) {
-		writeItem(t, root, "intake", 4, "wrong-dir-status", withField(newFields("W"), "status", "in-progress"), "")
+		writeItem(t, root, "intake", 4, "wrong-dir-status", withField(newFields("W"), "status", "done"), "")
 	}},
 	{"location", key(5), func(t *testing.T, root string) {
 		writeAtStatus(t, root, 5, "undone", "done")

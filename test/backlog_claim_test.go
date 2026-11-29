@@ -71,67 +71,83 @@ func TestClaimRoleSessionFallback(t *testing.T) {
 	}
 }
 
-// TestClaimConflict covers exit 5 (conflict): a second claim of an already
-// in-progress item WITHOUT --force fails the compare-and-set (spec §3.6, §7 Q4).
-func TestClaimConflict(t *testing.T) {
+// TestClaimTakesOver covers a claim of an item another handle holds: the claim
+// succeeds, takes the item over, and logs the takeover.
+func TestClaimTakesOver(t *testing.T) {
 	root := mkTree(t)
-	f := readyFields("Taken item", "cli")
-	f["status"] = "in-progress"
-	f["claimed-at"] = "2026-07-20T10:00:00Z"
-	writeItem(t, root, "cli", 1, "taken-item", f, "body")
+	writeItem(t, root, "cli", 1, "taken-item", claimedFields("Taken item", "cli"), "body")
 
-	r := runIn(t, root, "backlog", "claim", key(1))
-	wantExit(t, r, 5)
-	// Untouched.
-	fm := readFrontmatter(t, itemPath(root, "cli", 1, "taken-item"))
-	if fm["status"] != "in-progress" {
-		t.Fatalf("conflicting claim must not change status, got %q", fm["status"])
-	}
-}
-
-// TestClaimForceReclaims covers `claim --force` reclaiming an in-progress orphan.
-func TestClaimForceReclaims(t *testing.T) {
-	root := mkTree(t)
-	f := readyFields("Orphan item", "cli")
-	f["status"] = "in-progress"
-	f["claimed-at"] = "2026-07-20T10:00:00Z"
-	writeItem(t, root, "cli", 1, "orphan-item", f, "body")
-
-	r := runIn(t, root, "backlog", "claim", key(1), "--force")
+	r := runIn(t, root, "backlog", "claim", key(1), "--by", "worker-b")
 	wantExit(t, r, 0)
+	p := itemPath(root, "cli", 1, "taken-item")
+	fm := readFrontmatter(t, p)
+	if fm["status"] != "in-progress" || fm["claimed-by"] != "worker-b" {
+		t.Fatalf("takeover frontmatter = %v", fm)
+	}
+	wantContains(t, readAll(t, p), "claim (taken over from worker-a)", "takeover Log")
+}
+
+// TestClaimForceIsNoOp covers --force staying accepted: it changes nothing
+// about a claim that already succeeds without it.
+func TestClaimForceIsNoOp(t *testing.T) {
+	root := mkTree(t)
+	writeItem(t, root, "cli", 1, "orphan-item", claimedFields("Orphan item", "cli"), "body")
+
+	wantExit(t, runIn(t, root, "backlog", "claim", key(1), "--force", "--by", "worker-b"), 0)
 	fm := readFrontmatter(t, itemPath(root, "cli", 1, "orphan-item"))
-	if fm["status"] != "in-progress" {
-		t.Fatalf("reclaim should keep status in-progress, got %q", fm["status"])
+	if fm["status"] != "in-progress" || fm["claimed-by"] != "worker-b" {
+		t.Fatalf("forced claim frontmatter = %v", fm)
 	}
 }
 
-// TestClaimNotReadyPrecondition covers exit 6: claiming a new item is refused
-// even with --force (only triaged items are claimable).
-func TestClaimNotReadyPrecondition(t *testing.T) {
+// TestClaimNewItem covers claiming an untriaged item: it succeeds without
+// --force, becomes in-progress, stays in intake/, and logs the jump.
+func TestClaimNewItem(t *testing.T) {
 	root := mkTree(t)
 	writeItem(t, root, "intake", 1, "not-ready-claim", newFields("Not ready claim"), "body")
-	r := runIn(t, root, "backlog", "claim", key(1))
-	wantExit(t, r, 6)
-	wantExit(t, runIn(t, root, "backlog", "claim", key(1), "--force"), 6)
-	fm := readFrontmatter(t, itemPath(root, "intake", 1, "not-ready-claim"))
-	if fm["status"] != "new" {
-		t.Fatalf("failed claim must leave status new, got %q", fm["status"])
+	wantExit(t, runIn(t, root, "backlog", "claim", key(1), "--by", "worker-a"), 0)
+	p := itemPath(root, "intake", 1, "not-ready-claim")
+	wantFilePresent(t, p)
+	fm := readFrontmatter(t, p)
+	if fm["status"] != "in-progress" || fm["claimed-by"] != "worker-a" || fm["claimed-at"] == "" {
+		t.Fatalf("claimed new item: %v", fm)
+	}
+	wantContains(t, readAll(t, p), "claim (from new)", "Log")
+}
+
+// TestClaimNotReadyWithoutForce covers claiming a triaged item that is not
+// ready (dispatch proposed): it succeeds with no --force.
+func TestClaimNotReadyWithoutForce(t *testing.T) {
+	root := mkTree(t)
+	f := readyFields("Not ready", "cli")
+	f["dispatch"] = "proposed"
+	writeItem(t, root, "cli", 1, "not-ready", f, "body")
+	wantExit(t, runIn(t, root, "backlog", "claim", key(1)), 0)
+	fm := readFrontmatter(t, itemPath(root, "cli", 1, "not-ready"))
+	if fm["status"] != "in-progress" {
+		t.Fatalf("status = %q, want in-progress", fm["status"])
 	}
 }
 
-// TestClaimForceNonReady covers --force overriding the readiness gate (spec §3.6:
-// a human naming an item is an explicit override).
-func TestClaimForceNonReady(t *testing.T) {
+// TestClaimNextSkipsNotReady covers claim --next still selecting only ready
+// items: a new item and a proposed item are skipped (exit 4 when none is ready).
+func TestClaimNextSkipsNotReady(t *testing.T) {
 	root := mkTree(t)
-	f := readyFields("Forced not ready", "cli")
+	writeItem(t, root, "intake", 1, "idea", newFields("Idea"), "body")
+	f := readyFields("Proposed", "cli")
 	f["dispatch"] = "proposed"
-	writeItem(t, root, "cli", 1, "forced-not-ready", f, "body")
-	wantExit(t, runIn(t, root, "backlog", "claim", key(1)), 6)
-	r := runIn(t, root, "backlog", "claim", key(1), "--force")
-	wantExit(t, r, 0)
-	fm := readFrontmatter(t, itemPath(root, "cli", 1, "forced-not-ready"))
-	if fm["status"] != "in-progress" {
-		t.Fatalf("forced claim should set in-progress, got %q", fm["status"])
+	writeItem(t, root, "cli", 2, "proposed", f, "body")
+	wantExit(t, runIn(t, root, "backlog", "claim", "--next"), 4)
+	writeItem(t, root, "cli", 3, "ready", readyFields("Ready", "cli"), "body")
+	wantExit(t, runIn(t, root, "backlog", "claim", "--next"), 0)
+	if fm := readFrontmatter(t, itemPath(root, "cli", 3, "ready")); fm["status"] != "in-progress" {
+		t.Fatalf("ready item status = %q", fm["status"])
+	}
+	if fm := readFrontmatter(t, itemPath(root, "intake", 1, "idea")); fm["status"] != "new" {
+		t.Fatalf("new item status = %q, want new", fm["status"])
+	}
+	if fm := readFrontmatter(t, itemPath(root, "cli", 2, "proposed")); fm["status"] != "triaged" {
+		t.Fatalf("proposed item status = %q, want triaged", fm["status"])
 	}
 }
 

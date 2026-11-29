@@ -45,119 +45,239 @@ func writeAtStatus(t *testing.T, root string, n int, slug, st string) string {
 	return dir
 }
 
-// transition is one verb attempted against every fixture status.
+// findAny returns the path of item n in any backlog directory, or "".
+func findAny(t *testing.T, root string, n int) string {
+	t.Helper()
+	for _, d := range []string{"intake", "cli", "dev", "process", "bugs", "done", "discarded"} {
+		if p := findItemPath(t, root, d, n); p != "" {
+			return p
+		}
+	}
+	return ""
+}
+
+// transition is one status verb attempted against every fixture status. Each
+// succeeds from every status and sets the status the verb means.
 type transition struct {
-	name  string
-	args  func(id string) []string
-	legal map[string]string // from status -> resulting status
-	dir   string            // dir the item lives in afterwards ("" = unchanged)
-	log   string            // substring the Log gains on success
+	name string
+	args func(id string) []string
+	to   func(from string) string // resulting status
+	log  string                   // substring the Log gains
+	// fields asserts the key frontmatter fields after the move.
+	fields func(t *testing.T, from string, fm map[string]string)
+}
+
+func wantFM(t *testing.T, fm map[string]string, key, val string) {
+	t.Helper()
+	if fm[key] != val {
+		t.Fatalf("%s = %q, want %q (frontmatter %v)", key, fm[key], val, fm)
+	}
+}
+
+func wantFMSet(t *testing.T, fm map[string]string, key string) {
+	t.Helper()
+	if fm[key] == "" {
+		t.Fatalf("%s must be set (frontmatter %v)", key, fm)
+	}
+}
+
+// unclaimedFor is the status a release-like verb returns an item to.
+func unclaimedFor(from string) string {
+	if from == "new" {
+		return "new"
+	}
+	return "triaged"
 }
 
 var transitions = []transition{
 	{
-		name: "triage",
-		args: func(id string) []string {
-			return []string{"backlog", "triage", id, "workstream=cli", "summary=s", "change-type=doc",
-				"risk=additive", "verify=go test ./...", "disposition=auto"}
+		name: "claim",
+		args: func(id string) []string { return []string{"backlog", "claim", id, "--by", "worker-z"} },
+		to:   func(string) string { return "in-progress" },
+		log:  "claim",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFM(t, fm, "claimed-by", "worker-z")
+			wantFMSet(t, fm, "claimed-at")
+			wantFM(t, fm, "closed-at", "")
 		},
-		legal: map[string]string{"new": "triaged"}, dir: "cli", log: "triage → cli",
-	},
-	{
-		name:  "claim",
-		args:  func(id string) []string { return []string{"backlog", "claim", id, "--by", "worker-a"} },
-		legal: map[string]string{"triaged": "in-progress"}, log: "claim by worker-a",
 	},
 	{
 		name: "deliver",
 		args: func(id string) []string {
-			return []string{"backlog", "deliver", id, "--evidence", "go test exit 0", "--by", "worker-a"}
+			return []string{"backlog", "deliver", id, "--evidence", "go test exit 0", "--by", "worker-z"}
 		},
-		legal: map[string]string{"in-progress": "validation"}, log: "deliver by worker-a",
+		to:  func(string) string { return "validation" },
+		log: "deliver",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFMSet(t, fm, "delivered-at")
+			wantFMSet(t, fm, "claimed-by")
+			wantFMSet(t, fm, "claimed-at")
+			wantFM(t, fm, "closed-at", "")
+		},
 	},
 	{
-		name:  "close --done",
-		args:  func(id string) []string { return []string{"backlog", "close", id, "--done"} },
-		legal: map[string]string{"validation": "done"}, dir: "done", log: "close --done",
+		name: "close --done",
+		args: func(id string) []string { return []string{"backlog", "close", id, "--done"} },
+		to:   func(string) string { return "done" },
+		log:  "close --done",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFMSet(t, fm, "closed-at")
+		},
 	},
 	{
-		name:  "close --reject",
-		args:  func(id string) []string { return []string{"backlog", "close", id, "--reject", "no evidence"} },
-		legal: map[string]string{"validation": "in-progress"}, log: "close --reject",
+		name: "close --reject",
+		args: func(id string) []string {
+			return []string{"backlog", "close", id, "--reject", "no evidence", "--by", "ctl"}
+		},
+		to:  func(string) string { return "in-progress" },
+		log: "close --reject",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFMSet(t, fm, "claimed-by")
+			wantFM(t, fm, "closed-at", "")
+		},
 	},
 	{
-		name:  "block",
-		args:  func(id string) []string { return []string{"backlog", "block", id, "waiting on dep"} },
-		legal: map[string]string{"in-progress": "blocked"}, log: "block by",
+		name: "close --discard",
+		args: func(id string) []string { return []string{"backlog", "close", id, "--discard", "nope"} },
+		to:   func(string) string { return "discarded" },
+		log:  "close --discard",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFMSet(t, fm, "closed-at")
+		},
 	},
 	{
-		name:  "unblock",
-		args:  func(id string) []string { return []string{"backlog", "unblock", id} },
-		legal: map[string]string{"blocked": "in-progress"}, log: "unblock by",
+		name: "block",
+		args: func(id string) []string {
+			return []string{"backlog", "block", id, "waiting on dep", "--by", "worker-z"}
+		},
+		to:  func(string) string { return "blocked" },
+		log: "block",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFMSet(t, fm, "claimed-by")
+			wantFM(t, fm, "closed-at", "")
+		},
 	},
 	{
-		name:  "unblock --release",
-		args:  func(id string) []string { return []string{"backlog", "unblock", id, "--release"} },
-		legal: map[string]string{"blocked": "triaged"}, log: "unblock --release",
+		name: "unblock",
+		args: func(id string) []string { return []string{"backlog", "unblock", id, "--by", "worker-z"} },
+		to:   func(string) string { return "in-progress" },
+		log:  "unblock",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFMSet(t, fm, "claimed-by")
+			wantFM(t, fm, "closed-at", "")
+		},
 	},
 	{
-		name:  "release",
-		args:  func(id string) []string { return []string{"backlog", "release", id} },
-		legal: map[string]string{"in-progress": "triaged"}, log: "release by",
+		name: "unblock --release",
+		args: func(id string) []string { return []string{"backlog", "unblock", id, "--release"} },
+		to:   unclaimedFor,
+		log:  "unblock --release",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFM(t, fm, "claimed-by", "")
+			wantFM(t, fm, "claimed-at", "")
+		},
 	},
 	{
-		name:  "park",
-		args:  func(id string) []string { return []string{"backlog", "park", id, "later"} },
-		legal: map[string]string{"new": "parked", "triaged": "parked"}, log: "park by",
+		name: "release",
+		args: func(id string) []string { return []string{"backlog", "release", id} },
+		to:   unclaimedFor,
+		log:  "release",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFM(t, fm, "claimed-by", "")
+			wantFM(t, fm, "claimed-at", "")
+		},
 	},
 	{
-		name:  "unpark",
-		args:  func(id string) []string { return []string{"backlog", "unpark", id} },
-		legal: map[string]string{"parked": "triaged"}, log: "unpark → triaged",
+		name: "park",
+		args: func(id string) []string { return []string{"backlog", "park", id, "later"} },
+		to:   func(string) string { return "parked" },
+		log:  "park",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFM(t, fm, "claimed-by", "")
+			wantFM(t, fm, "claimed-at", "")
+		},
+	},
+	{
+		name: "unpark",
+		args: func(id string) []string { return []string{"backlog", "unpark", id} },
+		to:   unclaimedFor,
+		log:  "unpark",
+		fields: func(t *testing.T, from string, fm map[string]string) {
+			wantFM(t, fm, "claimed-by", "")
+		},
 	},
 }
 
-// TestTransitionTable drives every verb from every stored status: legal moves
-// land on the §2 target status (and directory) with a Log line; every other
-// source status is refused with exit 6 (exit 5 for claiming a claimed item)
-// and leaves the file byte-identical. Moves keep the filename.
+// TestTransitionTable drives every status verb from every stored status: each
+// succeeds (exit 0), sets the status the verb means, writes its key fields,
+// and logs a line. A jump from an unconventional status is recorded as
+// "(from <status>)" in the Log. Moves keep the filename.
 func TestTransitionTable(t *testing.T) {
 	for _, tr := range transitions {
 		for _, from := range fixtureStatuses {
 			t.Run(tr.name+"/"+from, func(t *testing.T) {
 				root := mkTree(t)
 				n, slug := 1, "item"
-				dir := writeAtStatus(t, root, n, slug, from)
-				before := readAll(t, itemPath(root, dir, n, slug))
-				r := runIn(t, root, tr.args(key(n))...)
-				to, ok := tr.legal[from]
-				if !ok {
-					want := 6
-					if tr.name == "claim" && from == "in-progress" {
-						want = 5
-					}
-					wantExit(t, r, want)
-					if readAll(t, itemPath(root, dir, n, slug)) != before {
-						t.Fatal("refused transition modified the file")
-					}
-					return
+				writeAtStatus(t, root, n, slug, from)
+				wantExit(t, runIn(t, root, tr.args(key(n))...), 0)
+				path := findAny(t, root, n)
+				if path == "" {
+					t.Fatal("item vanished")
 				}
-				wantExit(t, r, 0)
-				newDir := dir
-				if tr.dir != "" {
-					newDir = tr.dir
+				if filepath.Base(path) != "0001-item.md" {
+					t.Fatalf("filename changed: %s", path)
 				}
-				if newDir != dir {
-					wantFileGone(t, itemPath(root, dir, n, slug))
-				}
-				path := itemPath(root, newDir, n, slug)
 				fm := readFrontmatter(t, path)
-				if fm["status"] != to {
-					t.Fatalf("status = %q, want %q", fm["status"], to)
+				wantFM(t, fm, "status", tr.to(from))
+				tr.fields(t, from, fm)
+				body := readAll(t, path)
+				wantContains(t, body, tr.log, "Log after "+tr.name)
+				if from == "new" && (tr.name == "claim" || tr.name == "deliver") {
+					wantContains(t, body, tr.log+" (from new)", "jump Log")
 				}
-				wantContains(t, readAll(t, path), tr.log, "Log after "+tr.name)
+				if from == "triaged" && tr.name == "deliver" {
+					wantContains(t, body, "deliver (from triaged)", "jump Log")
+				}
 			})
 		}
+	}
+}
+
+// TestTriageStillNewOnly covers triage, which stays limited to new items
+// (exit 6): it assigns a workstream rather than reporting status.
+func TestTriageStillNewOnly(t *testing.T) {
+	root := mkTree(t)
+	writeAtStatus(t, root, 1, "item", "triaged")
+	r := runIn(t, root, "backlog", "triage", key(1), "workstream=cli", "summary=s", "change-type=doc",
+		"risk=additive", "verify=go test ./...", "disposition=auto")
+	wantExit(t, r, 6)
+}
+
+// TestDeliverStraightFromTriaged covers delivering an item never claimed: the
+// claim fields are filled from the deliver flags.
+func TestDeliverStraightFromTriaged(t *testing.T) {
+	root := mkTree(t)
+	writeAtStatus(t, root, 1, "item", "triaged")
+	wantExit(t, runIn(t, root, "backlog", "deliver", key(1), "--evidence", "ran it", "--by", "worker-q"), 0)
+	p := itemPath(root, "cli", 1, "item")
+	fm := readFrontmatter(t, p)
+	wantFM(t, fm, "status", "validation")
+	wantFM(t, fm, "claimed-by", "worker-q")
+	wantFMSet(t, fm, "claimed-at")
+	wantFMSet(t, fm, "delivered-at")
+	wantContains(t, readAll(t, p), "deliver (from triaged)", "Log")
+}
+
+// TestSetStatusStillRefused covers set status= / dispatch= staying refused:
+// verbs own those fields.
+func TestSetStatusStillRefused(t *testing.T) {
+	root := mkTree(t)
+	writeAtStatus(t, root, 1, "item", "triaged")
+	before := readAll(t, itemPath(root, "cli", 1, "item"))
+	wantExit(t, runIn(t, root, "backlog", "set", key(1), "status=done"), 3)
+	wantExit(t, runIn(t, root, "backlog", "set", key(1), "dispatch=fast-tracked"), 3)
+	if readAll(t, itemPath(root, "cli", 1, "item")) != before {
+		t.Fatal("refused set modified the file")
 	}
 }
 
@@ -257,23 +377,19 @@ func TestTriageRefusals(t *testing.T) {
 	}
 }
 
-// TestDeliverClaimantOnly covers §2/§7: only the claimant delivers; --force
-// lets a human deliver on its behalf (logged as forced). Identity comes from
-// --by or ANTHILL_ACTOR.
-func TestDeliverClaimantOnly(t *testing.T) {
+// TestDeliverAnyClaimant covers delivery by a handle other than the claimant:
+// it succeeds, --force is an accepted no-op, and identity may come from the env.
+func TestDeliverAnyClaimant(t *testing.T) {
 	root := mkTree(t)
 	writeItem(t, root, "cli", 1, "d", claimedFields("D", "cli"), "")
 	path := itemPath(root, "cli", 1, "d")
-	wantExit(t, runIn(t, root, "backlog", "deliver", key(1), "--evidence", "x", "--by", "worker-b"), 6)
-	wantExit(t, runEnv(t, root, []string{"ANTHILL_ACTOR=worker-b"}, "backlog", "deliver", key(1), "--evidence", "x"), 6)
-	if fm := readFrontmatter(t, path); fm["status"] != "in-progress" {
-		t.Fatalf("refused deliver changed status: %v", fm)
+	wantExit(t, runIn(t, root, "backlog", "deliver", key(1), "--evidence", "x", "--by", "worker-b"), 0)
+	if fm := readFrontmatter(t, path); fm["status"] != "validation" {
+		t.Fatalf("deliver by other handle: %v", fm)
 	}
-	wantExit(t, runIn(t, root, "backlog", "deliver", key(1), "--evidence", "x", "--by", "worker-b", "--force"), 0)
-	wantContains(t, readAll(t, path), "deliver (forced) by worker-b", "forced deliver Log")
 
 	writeItem(t, root, "cli", 2, "e", claimedFields("E", "cli"), "")
-	r := runEnv(t, root, []string{"ANTHILL_ACTOR=worker-a"}, "backlog", "deliver", key(2), "--evidence", "go test ./... exit 0")
+	r := runEnv(t, root, []string{"ANTHILL_ACTOR=worker-c"}, "backlog", "deliver", key(2), "--evidence", "go test ./... exit 0", "--force")
 	wantExit(t, r, 0)
 	body := readAll(t, itemPath(root, "cli", 2, "e"))
 	fm := readFrontmatter(t, itemPath(root, "cli", 2, "e"))
