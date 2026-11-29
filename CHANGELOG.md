@@ -2,7 +2,7 @@
 
 Release notes for the Anthill CLI. Newest first.
 
-## Unreleased
+## 0.3.3 — 2026-11-29
 
 ### Fixed — parallel `backlog new` is reliable on Windows (ANT-14)
 
