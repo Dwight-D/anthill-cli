@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // ErrNoFrontmatter is returned when a file does not begin with a `---` fence.
@@ -86,8 +87,27 @@ func WriteAtomic(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close temp file: %w", err)
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := renameRetry(tmpName, path); err != nil {
 		return fmt.Errorf("rename temp file to %s: %w", path, err)
 	}
 	return nil
+}
+
+// renameRetry renames oldpath onto newpath, retrying with a short bounded
+// backoff. On Windows a rename onto a file another process just replaced or
+// still holds open fails transiently (access denied / sharing violation).
+func renameRetry(oldpath, newpath string) error {
+	const attempts = 40
+	delay := time.Millisecond
+	var err error
+	for i := 0; i < attempts; i++ {
+		if err = os.Rename(oldpath, newpath); err == nil {
+			return nil
+		}
+		time.Sleep(delay)
+		if delay < 50*time.Millisecond {
+			delay *= 2
+		}
+	}
+	return err
 }

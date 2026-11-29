@@ -382,6 +382,38 @@ func Skeleton(description string) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
+const (
+	allocLockName    = ".alloc.lock"
+	allocLockStale   = 10 * time.Second
+	allocLockTimeout = 30 * time.Second
+)
+
+// lockAlloc takes the cross-process allocation lock (an exclusively created
+// file in the backlog directory) so number computation and file creation are
+// serialized. A lock older than allocLockStale is treated as abandoned.
+func (s *Store) lockAlloc() (func(), error) {
+	path := filepath.Join(s.dir(), allocLockName)
+	deadline := time.Now().Add(allocLockTimeout)
+	for {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err == nil {
+			f.Close()
+			return func() { os.Remove(path) }, nil
+		}
+		if !errors.Is(err, os.ErrExist) && !errors.Is(err, os.ErrPermission) {
+			return nil, err
+		}
+		if fi, serr := os.Stat(path); serr == nil && time.Since(fi.ModTime()) > allocLockStale {
+			os.Remove(path)
+			continue
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("%w: timed out waiting for allocation lock %s", ErrConflict, path)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
 // allocAttempts bounds the create-and-retry loop of New.
 const allocAttempts = 20
 
@@ -429,6 +461,11 @@ func (s *Store) New(p NewParams) (*Item, error) {
 	if err := os.MkdirAll(s.intakeDir(), 0o755); err != nil {
 		return nil, err
 	}
+	unlock, err := s.lockAlloc()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	slug := Slug(p.Title)
 	for attempt := 0; attempt < allocAttempts; attempt++ {
 		high, err := s.maxNumber()
