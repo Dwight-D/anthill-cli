@@ -37,6 +37,8 @@ Every file here is one of two classes:
     done/              # runtime — finished items, kept permanently (created on first close)
     discarded/         # runtime — discarded items, kept until `anthill backlog prune`
     CHANGELOG.md       # runtime — one line per closed item
+  task-loop/
+    bindings.md        # config  — task-loop build gate, test recipes, leases, evidence by role
   escalations/
     README.md          # config  — record template (portable)
     LOG.md             # runtime — one line per closed escalation

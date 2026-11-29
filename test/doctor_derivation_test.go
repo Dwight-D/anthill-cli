@@ -38,6 +38,8 @@ func TestDoctorGreenOnDerivedInstall(t *testing.T) {
 		"# Exclusive resources\n\nGit checkout only; worker cap 2, serial dispatch.\n")
 	writeRaw(t, filepath.Join(dir, ".anthill", "supervisor", "bindings.md"),
 		"# Supervisor bindings\n\nWorker cap 2, serial dispatch. Derived.\n")
+	writeRaw(t, filepath.Join(dir, ".anthill", "task-loop", "bindings.md"),
+		"# Task-loop bindings\n\nDerived for the test project.\n")
 	writeRaw(t, filepath.Join(dir, ".anthill", "supervisor", "agenda.md"),
 		"# Agenda\n\n## Standing goals\n- Ship the product.\n")
 	writeRaw(t, filepath.Join(dir, ".anthill", "dispatch", "control.md"),

@@ -45,6 +45,16 @@ step would have written and clearing fields that no longer apply.
 - Unchanged: `list --ready`, `next`, `claim --next`, `approve`,
   `fast-track`, `unapprove`, and the refusal of `set status=`/`set dispatch=`.
 
+### Changed � embedded template re-vendored at anthill-fw `73c8ad0`
+
+The template carries the task-loop framework: the `delegate` skill, the
+`.anthill/task-loop/bindings.md` project-config file, backlog schema 4 in
+`workstreams.md`, and updated `dispatch` and `supervisor` skills. `anthill sync`
+installs the new skill and creates `.anthill/task-loop/bindings.md` when absent
+(never overwriting it afterwards). `doctor` expects the `.anthill/task-loop`
+directory. Consumer action: `anthill sync`, `anthill backlog migrate`, then
+derive `.anthill/task-loop/bindings.md`.
+
 ## 0.2.0 — 2026-11-17
 
 ### Changed — embedded template re-vendored at anthill-fw `bd91df4`

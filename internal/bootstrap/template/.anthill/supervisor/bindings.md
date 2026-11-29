@@ -19,12 +19,18 @@ not agents.
 
 ## Evidence requirements
 
-<What counts as evidence per deliverable class, and which are mandatory.
-The supervisor verifies evidence, not assertions. Examples of the shape:>
-- <Deliverable class A>: <named artifact / render / count that must attach>.
-- <Code changes>: <build/compile command> exit 0.
-- Backlog items: the item's `## Acceptance` met and its `verify` passing,
-  delivered under its `## Evidence`.
+Each kind of evidence is produced by one role; a role's own claim outside
+its kind is not evidence.
+- Build gate (<build/compile command> exit 0): the implementer.
+- API summary (signatures, behaviour, edge cases): the implementer.
+- Tests compile: the test writer.
+- Tests pass (output, counts, exit code): the test runner only. "Tests pass"
+  is never the implementer's done check.
+- <Deliverable class A>: <named artifact / render / count> — <role>.
+- Backlog items: `## Acceptance` met and `verify` passing, delivered under
+  `## Evidence`; for an item whose `verify` calls for tests, the pass
+  evidence is the runner's report (task loop: `evidence.md` section
+  "Test results").
 
 ## Silence threshold
 

@@ -16,13 +16,23 @@ information goes to its own worker>
 ITEM
 <the backlog key this task implements (e.g. `ANT-74`), or "none —
 <one-line reason>". With a key, the worker holds that item: on pickup
-`anthill backlog claim <key> --by <agent-name>` (the spawner adds `--force`
-only when the item is not ready and the user's mission is its greenlight);
+`anthill backlog claim <key> --by <agent-name>` (`claim` succeeds from any
+status and takes no `--force`; the spawner hands over an item that is not
+ready only when the user's mission is its greenlight);
 on finish `anthill backlog deliver <key> --by <agent-name> --evidence "…"`
 carrying the DEFINITION OF DONE evidence; on a hard stop
 `anthill backlog block <key> "<reason>"`. The worker never closes,
 releases, or approves, and never touches another item — the supervisor
 verifies the delivered evidence and closes>
+
+ROLE
+<one of: implement | write-tests | run-tests | docs | investigate | spec,
+or "implement (trivial path: <reason>)". One role per worker. implement:
+writes the change; evidence = build gate + API summary; writes and runs no
+tests. write-tests: writes tests from the spec / validation instructions;
+evidence = they compile; runs nothing. run-tests: runs the named suites and
+reports; changes no tracked file. Backlog items with build work go to the
+task loop (delegate skill), not to a hand-written brief.>
 
 BATCH REASON
 <always present. "none" for a one-task brief. A brief with several parts

@@ -21,7 +21,7 @@ closes them. Loaded by the `triage`/`dispatch`/`expedite` skills on invocation.
 
 The frontmatter above is the machine-readable contract the `anthill` CLI
 reads:
-- **schema** — the backlog schema version; `4`. Written by `anthill init`
+- **schema** — the backlog schema version; `3`. Written by `anthill init`
   and `anthill backlog migrate`; keep it.
 - **key-prefix** — the installation's item-key prefix: 2–5 uppercase ASCII
   letters. Every item key is `<key-prefix>-<number>` (`ANT-74`). `anthill

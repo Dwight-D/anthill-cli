@@ -70,6 +70,7 @@ func TestCheckStructureIgnoresWorkstreamRename(t *testing.T) {
 		".anthill/dispatch",
 		".anthill/escalations",
 		".anthill/supervisor/scratchpad",
+		".anthill/task-loop",
 	)
 	if missing, err := CheckStructure(ok); err != nil {
 		t.Fatal(err)

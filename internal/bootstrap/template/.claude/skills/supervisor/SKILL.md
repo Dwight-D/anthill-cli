@@ -44,6 +44,11 @@ hooks:
             milestone, a theme or a convenient moment does not relate
             them.
 
+            Every Agent brief carries a ROLE line, one of: implement,
+            write-tests, run-tests, docs, investigate, spec, or
+            "implement (trivial path: <reason>)". SendMessage calls carry
+            none.
+
             Answer {"ok": false, "reason": "..."} only in these cases:
             1. An Agent brief combines work that is unrelated under the
                rule.
@@ -51,6 +56,18 @@ hooks:
                to steering, correcting, answering, resuming or ending
                its current work - that is unrelated to that work under
                the rule.
+            3. An Agent brief has no ROLE line.
+            4. A ROLE implement brief asks the worker to write, extend or
+               edit tests, fixtures or test scenes, or to run tests,
+               suites or test fixtures.
+            5. A ROLE write-tests brief asks the worker to run the tests.
+            6. A ROLE run-tests brief asks the worker to edit, create or
+               delete files other than its report.
+            7. A brief claims the trivial path while its GOAL describes
+               new behaviour, or while it quotes validation instructions
+               that call for tests.
+            A building or compiling step is not a test run: an implement
+            brief may run the build gate.
             A brief or message carrying several parts states in a BATCH
             REASON section which information they share. A missing or
             thin BATCH REASON is not by itself grounds to reject: when
@@ -58,8 +75,13 @@ hooks:
             Reject over a missing BATCH REASON only when the brief gives
             no sign that the parts share anything.
 
-            The reason names each unrelated part and the information it
-            draws on, and ends with: "Give each unrelated part its own
+            For cases 3 to 7 the reason names the ROLE and the offending
+            instruction, and ends with: "Split the work by role: one
+            brief per role, or delegate the item to the task loop
+            (delegate skill)."
+
+            For cases 1 and 2 the reason names each unrelated part and
+            the information it draws on, and ends with: "Give each unrelated part its own
             fresh worker, or add a BATCH REASON naming the artifacts the
             parts share and the single result they feed, e.g. 'BATCH
             REASON: all steps read the open backlog and the playtest
@@ -121,9 +143,10 @@ teardown when possible.
    autonomy-contract skill, never restated inline. A brief with an item
    key instructs the worker to `anthill backlog claim <key> --by <agent-name>`
    on pickup and `anthill backlog deliver <key> --by <agent-name> --evidence "…"`
-   on finish. An item that is not ready (not approved, or not `auto`)
-   gets `--force` on the claim only when the user's mission is the
-   greenlight for it.
+   on finish. `claim` succeeds from any status and takes no `--force`;
+   whether to hand a worker an item that is not ready (not approved, or
+   not `auto`) is the spawner's call — only when the user's mission is
+   the greenlight for it.
 3. One worker carries one task — one result (a change, a report, a
    decision) and every step toward it. Work is related when it draws on
    the same information: it reads or changes largely the same artifacts
@@ -133,15 +156,25 @@ teardown when possible.
    re-read the same material and fragments one judgment. Unrelated work
    gets its own fresh worker, including a new task that arrives while a
    worker is still running.
-4. Keep tasks small and self-contained. Split a change across separate
-   workers by role: one writes the implementation, another writes the
-   test cases or scenes and the test harness, a third runs the tests and
-   reports. When the tests exercise the implementation directly, the
-   implementer reports a summary of the API the tests need.
+4. Build work on a backlog item goes through the `delegate` skill (the
+   task loop), never a hand-written implementation brief. Hand-written
+   briefs carry the roles the loop does not — `investigate`, `docs`,
+   `spec` — and the exceptions the delegation gate admits. Keep tasks
+   small and self-contained, one role per worker: `implement` writes the
+   change, `write-tests` writes the test cases or scenes and the test
+   harness, `run-tests` runs the tests and reports. Evidence is by role:
+   the implementer's evidence is the build gate and an API summary (the
+   signatures the tests need); test evidence comes only from the runner.
+   An item whose `verify` calls for no tests (`none`, `build`, `manual`)
+   is on the trivial path: the implementer implements and delivers with
+   the build gate as evidence.
 5. For a large or complex task, first have a subagent write distilled
    context — what in the code and documentation is relevant to the task,
    in one file — and point the worker briefs at it, so workers do not
-   keep re-reading the same sources.
+   keep re-reading the same sources. A spec the supervisor writes for a
+   multi-wave build names, per wave, its implementation files, the tests
+   that cover them, and whether the wave is on the trivial path — never a
+   per-wave "run these tests" done check for the implementer.
 6. Verify every skill/command name in a brief against bindings — workers
    inherit your mistakes.
 
@@ -151,6 +184,26 @@ This skill's frontmatter registers a `PreToolUse` hook on `Agent` and
 `SendMessage` for the rest of the session. A small model reads each
 brief and each message to a worker and rejects one that hands a worker
 work drawing on unrelated information.
+
+Every Agent brief carries a `ROLE` line, one of: `implement`,
+`write-tests`, `run-tests`, `docs`, `investigate`, `spec`, or
+`implement (trivial path: <reason>)`. SendMessage calls carry none. The
+gate rejects a brief that:
+
+- has no `ROLE` line;
+- is `implement` and asks the worker to write, extend or edit tests,
+  fixtures or test scenes, or to run tests, suites or test fixtures (a
+  build or compile step is not a test run — an implement brief may run
+  the build gate);
+- is `write-tests` and asks the worker to run the tests;
+- is `run-tests` and asks the worker to edit, create or delete files
+  other than its report;
+- claims the trivial path while its GOAL describes new behaviour, or
+  while it quotes validation instructions that call for tests.
+
+The rejection names the ROLE and the offending instruction: split the
+work by role (one brief per role), or delegate the item to the task loop.
+Agents the task loop spawns are role-bound by construction.
 
 Every brief carries a `BATCH REASON` section, written on the first
 send — the gate sees each call alone, never an earlier attempt:
@@ -179,6 +232,10 @@ verify its `## Evidence` against `## Acceptance` and `verify`, then
 `anthill backlog close <key> --reject "<what is missing>"` and steer the
 worker. A worker torn down mid-item → `anthill backlog release <key>` when
 nothing landed, else `anthill backlog block <key> "<reason>"`.
+
+An item carried by the task loop is claimed by `task-loop:<KEY>`
+(`task-loop:ANT-11`); its launch and outcome handling are the `delegate`
+skill's.
 
 ## Steering
 

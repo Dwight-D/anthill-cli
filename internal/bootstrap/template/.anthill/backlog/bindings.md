@@ -27,7 +27,10 @@ anthill backlog triage <key> workstream=<ws> summary="…" change-type=… risk=
 anthill backlog approve <key>…          # user-gated
 anthill backlog fast-track <key>…       # user-gated
 anthill backlog unapprove <key>…
-anthill backlog claim <key> | --next [--workstream <ws>] [--by <handle>] [--force]
+anthill backlog claim <key> | --next [--workstream <ws>] [--by <handle>]
+anthill backlog stage <key> <stage> [--by <handle>] | <key> --clear   # in-progress items only
+anthill backlog attach <key> <slot> <path> [--replace] [--by <handle>] | <key> <slot> --detach
+anthill backlog work <key> [--init] [--clear <slot>]... [--json]
 anthill backlog deliver <key> --by <handle> --evidence "…" [--evidence-file <file>]
 anthill backlog block <key> "<reason>"
 anthill backlog unblock <key> [--release]
@@ -72,6 +75,7 @@ anthill backlog close ant-74 --done "shipped"
 | `hint` | non-binding workstream hint; stripped on triage | submitter |
 | `note` | free text, no machine semantics | anyone, via `set` |
 | `created-at` · `triaged-at` · `claimed-at` · `delivered-at` · `closed-at` | RFC3339 UTC stamps | CLI |
+| `stage` | the task loop's current stage on an `in-progress` (or blocked / validation) item: `plan` · `research` · `research-review` · `explore` · `spec` · `spec-review` · `implement` · `write-tests` · `run-tests` · `deliver` · `escalated`; absent otherwise | `anthill backlog stage` only |
 | `claimed-by` · `session` | claimant handle and harness session id | CLI on `claim` |
 | `former-id` | an additional id the item answers to in every verb; present only on items that `migrate` renumbered | CLI on `migrate` only |
 
@@ -85,6 +89,15 @@ worker implements from), `## Acceptance` (what done looks like, expanding
 (appended by `deliver`), `## Log` (one line per transition, appended by the
 CLI).
 
+## Work directory
+
+`.anthill/backlog/work/<KEY>/` holds an item's per-run state for the task
+loop: one file per slot (`instructions`, `requirements`, `research`,
+`context`, `spec`, `api`, `tests`, `test-report`, each `<slot>.md`, or an
+attachment pointer `<slot>.attach`), plus `history/`. It is untracked
+runtime state. `work` is a reserved directory name, not a workstream.
+`anthill backlog work <key> --json` reports which slots are filled.
+
 ## Lifecycle
 
 ```
@@ -95,6 +108,10 @@ new ─triage─► triaged ─claim─► in-progress ─deliver─► validati
                  └── park / unpark ──► parked          (unblock --release ─► triaged)
 any ─close --discard─► discarded        any ─close --remove─► file deleted
 ```
+
+`claim` succeeds from any status and takes over a claim another handle
+holds, recording the jump in `## Log`; whether claiming is right is the
+controller's decision.
 
 **Ready** (dispatchable unattended) = `status: triaged`, `dispatch` approved
 or fast-tracked, `disposition: auto`, and a real `verify`. `list --ready`,

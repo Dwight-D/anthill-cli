@@ -23,8 +23,8 @@ persist escalations. The worker may only advance the item it holds — it
 ## 1. Select
 
 - `dispatch <item>` — the named item; a human naming it is the greenlight
-  (overrides the readiness gate explicitly with `claim --force`, never
-  silently).
+  (the claim succeeds from any status; the override of the readiness
+  gate is stated in the brief, never silent).
 - `dispatch <workstream>` — the highest-ranked ready item there.
 - bare `dispatch` — the highest-ranked ready item in sweep order;
   never-implicit workstreams are skipped unless named.
@@ -44,7 +44,7 @@ Pick the worker's name first; the claim handle is
 `dispatcher:<worker-name>`. Claim atomically:
 
 - `anthill backlog claim --next --by dispatcher:<worker-name> [--workstream <ws>]`
-- `anthill backlog claim <key> --by dispatcher:<worker-name> [--force]`
+- `anthill backlog claim <key> --by dispatcher:<worker-name>`
 
 Conflict (exit 5) → another tier took it; skip to the next candidate. Then
 `anthill backlog show <key>` — its output goes into the brief.
