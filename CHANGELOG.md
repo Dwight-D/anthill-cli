@@ -2,9 +2,9 @@
 
 Release notes for the Anthill CLI. Newest first.
 
-## Unreleased
+## 0.3.2 â€” 2026-11-29
 
-### Changed — embedded template re-vendored at anthill-fw `08b7743`
+### Changed ï¿½ embedded template re-vendored at anthill-fw `08b7743`
 
 The template drops the `wake-up`, `dispatch-loop` and `escalate` skills and the
 `.anthill/dispatch/control.md` and `ledger.md` files, and shortens
