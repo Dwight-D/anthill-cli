@@ -127,7 +127,7 @@ var transitions = []transition{
 	{
 		name: "close --reject",
 		args: func(id string) []string {
-			return []string{"backlog", "close", id, "--reject", "no evidence", "--by", "ctl"}
+			return []string{"backlog", "close", id, "--reject", "no evidence"}
 		},
 		to:  func(string) string { return "in-progress" },
 		log: "close --reject",
@@ -148,7 +148,7 @@ var transitions = []transition{
 	{
 		name: "block",
 		args: func(id string) []string {
-			return []string{"backlog", "block", id, "waiting on dep", "--by", "worker-z"}
+			return []string{"backlog", "block", id, "waiting on dep"}
 		},
 		to:  func(string) string { return "blocked" },
 		log: "block",
@@ -159,7 +159,7 @@ var transitions = []transition{
 	},
 	{
 		name: "unblock",
-		args: func(id string) []string { return []string{"backlog", "unblock", id, "--by", "worker-z"} },
+		args: func(id string) []string { return []string{"backlog", "unblock", id} },
 		to:   func(string) string { return "in-progress" },
 		log:  "unblock",
 		fields: func(t *testing.T, from string, fm map[string]string) {

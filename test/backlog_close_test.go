@@ -92,7 +92,7 @@ func TestCloseRejectFromAnyStatus(t *testing.T) {
 		t.Run(from, func(t *testing.T) {
 			root := mkTree(t)
 			writeAtStatus(t, root, 1, "item", from)
-			wantExit(t, runIn(t, root, "backlog", "close", key(1), "--reject", "needs work", "--by", "ctl"), 0)
+			wantExit(t, runIn(t, root, "backlog", "close", key(1), "--reject", "needs work"), 0)
 			p := findAny(t, root, 1)
 			fm := readFrontmatter(t, p)
 			if fm["status"] != "in-progress" || fm["claimed-by"] == "" || fm["closed-at"] != "" {
