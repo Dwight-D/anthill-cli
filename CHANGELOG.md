@@ -2,6 +2,12 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+### Changed � embedded template re-vendored at anthill-fw `8032d12`
+
+Updates the `supervisor` skill. Consumer action: `anthill sync`.
+
 ## 0.3.0 — 2026-11-29
 
 ### Added — task-loop stage and work directory, schema 4 (ANT-11)

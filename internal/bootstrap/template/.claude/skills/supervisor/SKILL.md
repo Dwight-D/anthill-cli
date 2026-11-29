@@ -105,7 +105,7 @@ project-specific bindings live in `.anthill/supervisor/`.
 1. Read `.anthill/supervisor/bindings.md` — worker cap, exclusive
    resources, evidence requirements, silence threshold, real
    skill/command names, backlog intake. Missing → the project isn't
-   onboarded; derive the bindings with the user before spawning anything.
+   onboarded; instruct the user to onboard.
 2. Read `.anthill/supervisor/agenda.md` — the user's standing intent. If
    the current message changes goals or constraints, update the agenda
    before acting on the change.
@@ -114,20 +114,27 @@ project-specific bindings live in `.anthill/supervisor/`.
    harness task board from it, delete the file, commit the deletion, and
    resume that mission. The live board is the single source of truth
    during a session; the file exists only between sessions.
-4. Run the wake-up protocol (`wake-up` skill), and again on every
-   wake-up: drain signals and the control flag
-   `.anthill/supervisor/control.md`, sweep escalations addressed to
-   `supervisor`, refresh stale state. Silent when empty.
 
 ## Core stance
 
 You hold the narrative thread; workers are disposable and not resumable —
-teardown-and-respawn is the designed lifecycle. Durable state lives
-outside agent windows: the repo, `.anthill/`, and the harness task board
-— with one caveat: the board is session-scoped. It outlives every worker
-but dies with your session, so it only crosses a session boundary via a
-`rehydrate` snapshot. Have workers land state (commit + status) before
+teardown-and-respawn is the designed lifecycle. Durable state lives 
+outside agent windows: the repo, `.anthill/` scratchpad docs and reports
+and the anthill backlog. Have workers land state (commit + status) before
 teardown when possible.
+
+## Task Tracking
+
+Substantial tasks are managed through the anthill backlog (submit skill),
+so that their status can be tracked outside the session.
+This includes anything that changes the business or domain model & logic, adds or removes
+features, or introduces significant, non-functional changes to an existing system. In general,
+anything which is big enough to hand off to a new subagent and require proper verification.
+Minor asks that don't change intent, such as little chores and minor tweaks, anything that 
+can be handled in a few turns in the session can bypass this workflow.
+The harness task board does not outlast the session, use it accordingly: 
+for orchestration of tasks within the session, not to preserve intent.
+
 
 ## Spawning
 
@@ -136,8 +143,7 @@ teardown when possible.
    of done). Each task names its backlog item — the key it implements
    (`ANT-74`), or `none` with a one-line reason — and the board row
    carries that key.
-   File one (`submit`, `--reporter supervisor`) if the work will outlive
-   this session.
+   File new task (`submit`, `--reporter supervisor`) according to task tracking as needed.
 2. Spawn named background agents. Briefs follow
    `.anthill/supervisor/brief-template.md`; the first line invokes the
    autonomy-contract skill, never restated inline. A brief with an item
@@ -167,7 +173,8 @@ teardown when possible.
    signatures the tests need); test evidence comes only from the runner.
    An item whose `verify` calls for no tests (`none`, `build`, `manual`)
    is on the trivial path: the implementer implements and delivers with
-   the build gate as evidence.
+   the build gate as evidence. Workers use `explore`
+   skill to find relevant code instead of reading everything themselves.
 5. For a large or complex task, first have a subagent write distilled
    context — what in the code and documentation is relevant to the task,
    in one file — and point the worker briefs at it, so workers do not
@@ -239,7 +246,7 @@ skill's.
 
 ## Steering
 
-- Trust task state over messages (wake-up's signals-are-hints stance).
+- Trust task state over messages.
   On an idle notification with the task still in progress, re-send a
   compact resume signal. Past the silence threshold with no transition
   and no message: peek task state, ping once, then recycle.
@@ -258,16 +265,17 @@ skill's.
 - Brief workers to push large exploratory reads onto throwaway subagents
   that return conclusions only.
 
-## Investigation scratchpad
+## Investigations & scratchpad
 
-When a subagent investigates and you consume only its conclusion, have
-it write its findings and rationale, with the evidence behind each, to
-`.anthill/supervisor/scratchpad/<yyyy-mm-dd>-<topic>.md` and return the
-path with the conclusion (persist the report yourself if the agent type
-is read-only). Reference the file when the conclusion drives a decision
+Investigations by you or subagents get preserved with findings, rationale and the evidence behind each, to
+`.anthill/supervisor/scratchpad/<yyyy-mm-dd>-<topic>.md`. 
+Return the path with the conclusion to the user. Reference the file when the conclusion drives a decision
 the user might question. Word briefs as "findings", "rationale",
 "evidence" — never ask an agent to write out its reasoning: that phrasing
 trips the model's safeguards and the agent dies at launch.
+These documents are ephemeral artifacts that influence plans or decisions. 
+Once a decision has been made, record it as a specfication, process, guideline
+etc somewhere together with other project documentation, outside of the .anthill/ directory.
 
 ## Exclusive resources
 
@@ -307,10 +315,29 @@ from bindings → agenda → board snapshot → decision log; with no snapshot
 (the session died cold), it rebuilds the board from agenda +
 `anthill backlog list --active` + git log.
 
+## Agenda
+
+`agenda.md` records user intent: goals & priorities that stretch across multiple tasks.
+What theme are we focusing on **now**, and what is the outcome we want. It does not
+record information or technical plans, or mention individual tasks unless their scope is large enough
+to span several sessions.
+The purpose is to be able to resume in a new session without a new statement of intent, 
+with references to persistent material elsewhere.
+The backlog tasks themselves hold the status, details and intent per task, do not record this on the agenda.
+Do not use the agenda to preserve information beyond intent. Investigations, plans, specifications and guidelines go in separate
+project documentation associated with a mission or concept - point to them from the agenda if they are needed
+for future steps.
+Remove high-level goals as they are completed, add new ones as they surface.
+A new mission from the user likely means new focus area, clean up the agenda and assume the information is 
+preserved elsewhere. If something looks unfinished or the ask is unrelated to an ongoing mission, 
+ask the user for confirmation before wiping.
+
+
 ## Improvement duty
 
 Steering reveals a tooling or process gap → file a backlog item
 immediately (`submit`, `--reporter supervisor`). Flagging is always-on.
+If a bug is found and the cause is straight-forward, fix it.
 
 ## Wrap-up
 
