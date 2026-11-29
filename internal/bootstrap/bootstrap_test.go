@@ -344,7 +344,7 @@ func TestSyncCreatesAbsentScaffoldFile(t *testing.T) {
 	if _, err := Scaffold(dir, false, false); err != nil {
 		t.Fatalf("Scaffold: %v", err)
 	}
-	const target = ".anthill/dispatch/ledger.md"
+	const target = ".anthill/task-loop/bindings.md"
 	path := filepath.Join(dir, filepath.FromSlash(target))
 	if err := os.Remove(path); err != nil {
 		t.Fatalf("remove target: %v", err)

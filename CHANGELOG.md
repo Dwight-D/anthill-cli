@@ -2,6 +2,17 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+### Changed — embedded template re-vendored at anthill-fw `08b7743`
+
+The template drops the `wake-up`, `dispatch-loop` and `escalate` skills and the
+`.anthill/dispatch/control.md` and `ledger.md` files, and shortens
+`.anthill/escalations/README.md`. The escalation commands are unchanged.
+`anthill sync` neither removes nor flags skill directories the template no longer
+carries; consumer action: `anthill sync`, then delete the retired skill
+directories and dispatch files by hand.
+
 ## 0.3.1 â€” 2026-11-29
 
 ### Changed ï¿½ embedded template re-vendored at anthill-fw `8032d12`

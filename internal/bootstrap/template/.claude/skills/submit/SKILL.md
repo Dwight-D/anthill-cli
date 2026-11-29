@@ -64,7 +64,7 @@ Always: the **reporter** — who filed it, per the tier you run in:
   pipeline exists to make.
 - **Intake only.** Never move an item's state — no `claim`, `deliver`,
   `close`, `set`, or any other transition. Item state belongs to the
-  controllers (`dispatch`, `dispatch-loop`, `supervisor`) and to the worker
+  controllers (`dispatch`, `supervisor`) and to the worker
   holding a claimed item.
 - **One item per distinct thing.** A bundle of unrelated friction is several
   submissions; triage will split a bundle anyway, so file them apart.

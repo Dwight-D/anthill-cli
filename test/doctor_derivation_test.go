@@ -2,7 +2,6 @@ package e2e_test
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -42,19 +41,8 @@ func TestDoctorGreenOnDerivedInstall(t *testing.T) {
 		"# Task-loop bindings\n\nDerived for the test project.\n")
 	writeRaw(t, filepath.Join(dir, ".anthill", "supervisor", "agenda.md"),
 		"# Agenda\n\n## Standing goals\n- Ship the product.\n")
-	writeRaw(t, filepath.Join(dir, ".anthill", "dispatch", "control.md"),
-		"# Dispatch control flag\n\nRun. Derived/seeded for the test project.\n")
-	writeRaw(t, filepath.Join(dir, ".anthill", "dispatch", "ledger.md"),
-		"# Dispatch progress ledger\n\nNo rows yet. Seeded for the test project.\n")
 	writeRaw(t, filepath.Join(dir, ".anthill", "framework.md"),
 		"# Anthill framework — provenance & sync state\n\n- **synced-through:** "+ref+" (installed 2026-07-20)\n")
-
-	// A permanent-format file still legitimately holds <...>; the fix must NOT
-	// treat that as un-derived.
-	esc := readAll(t, filepath.Join(dir, ".anthill", "escalations", "README.md"))
-	if !strings.Contains(esc, "<yyyy-mm-dd>") {
-		t.Fatalf("precondition: escalations/README.md should retain its <yyyy-mm-dd> record template")
-	}
 
 	// The derived install must now pass doctor --strict, green across both sections.
 	r := runInDir(t, dir, "--json", "doctor", "--strict")

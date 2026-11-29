@@ -1,8 +1,8 @@
 # Backlog bindings — <YOUR PROJECT>
 
 > **PROJECT-SPECIFIC TIER — TEMPLATE.** Swap for your own domain. Loaded by
-> the backlog skills (`submit`, `triage`, `expedite`, `dispatch`,
-> `dispatch-loop`) on invocation, alongside `workstreams.md`. The schema,
+> the backlog skills (`submit`, `triage`, `expedite`, `dispatch`) on
+> invocation, alongside `workstreams.md`. The schema,
 > lifecycle, and commands below are the framework's (the `anthill` CLI
 > enforces them); keep them. Fill in the posture and parallelism for your
 > environment. Delete this quote block once derived.
@@ -129,12 +129,14 @@ gates earn trust.
 
 ## Who moves an item
 
-Controllers (`dispatch`, `dispatch-loop`, `supervisor`, the user) own
+Controllers (`dispatch`, `delegate`, `supervisor`, the user) own
 `close`, `approve`, and `release`. A worker may only advance the item it
 holds: `claim` on pickup when its brief hands it a key, `deliver`, `block`.
 `deliver` is claimant-only — the worker passes the claim handle as `--by`.
 Parallelism posture: **<serial | …>** — derived in `.anthill/resources.md`.
-Escalations per the `escalate` skill (`.anthill/escalations/`).
+A question beyond a worker's authority travels up in its report to its
+parent agent, which decides it or reports it further up — the top-level
+session asks the user; the item waits blocked with the question as reason.
 
 ## Key scheme
 
@@ -144,8 +146,8 @@ hyphen, and a positive integer without padding (`ANT-74`, `BH-3`).
 - **Prefix:** 2–5 uppercase ASCII letters, set once per installation as
   `key-prefix` in the frontmatter of `workstreams.md` (`anthill init`
   seeds it). Changing it later is a config edit that leaves every number
-  in place; it is discouraged because keys written in prose, ledger rows,
-  and escalation records under the old prefix stop resolving.
+  in place; it is discouraged because keys written in prose, commit
+  messages, and reports under the old prefix stop resolving.
 - **Number:** allocated sequentially by the CLI on `new`, never reused —
   `.anthill/backlog/sequence` holds the highest number ever allocated and
   is tracked in git with the items. A key never changes across moves
@@ -164,8 +166,7 @@ hyphen, and a positive integer without padding (`ANT-74`, `BH-3`).
 ## Referring to items
 
 Write the key in prose exactly as the CLI prints it — `ANT-74`, uppercase
-prefix, no padding — in briefs, ledger rows, escalation records, commit
-messages, and reports, so humans and tools recognise it; the Claude Code
+prefix, no padding — in briefs, commit messages, and reports, so humans and tools recognise it; the Claude Code
 plugin draws a chip for every key it finds in a transcript row.
 
 ## Archive and changelog

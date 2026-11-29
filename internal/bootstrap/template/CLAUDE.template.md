@@ -30,7 +30,7 @@ always stops.
 
 Interactive, one-request-at-a-time behavior is the baseline. Elevated modes —
 autonomy (`autonomous`), supervision (`supervisor`), dispatching
-(`dispatch` / `dispatch-loop`) — are opt-in contracts entered ONLY by invoking
+(`dispatch`) — are opt-in contracts entered ONLY by invoking
 the skill. Never assume autonomy or spawn a team uninvited. Controllers own
 closing, approving, and releasing backlog items; a worker may only advance
 the item it holds (claim when its brief hands it one, deliver, block).

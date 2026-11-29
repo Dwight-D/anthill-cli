@@ -11,7 +11,7 @@ Every file here is one of two classes:
   bindings, templates, taxonomies, resource inventory. These are the files
   you *derive* when adopting Anthill.
 - **Runtime** (agent-written during operation) — live harness state: the
-  supervisor agenda, backlog items, escalation records, decision log.
+  supervisor agenda, backlog items, decision log.
 
 ## Map
 
@@ -39,9 +39,11 @@ Every file here is one of two classes:
     CHANGELOG.md       # runtime — one line per closed item
   task-loop/
     bindings.md        # config  — task-loop build gate, test recipes, leases, evidence by role
+  dispatch/
+    README.md          # config  — dispatch home; holds no runtime artifacts
   escalations/
-    README.md          # config  — record template (portable)
-    LOG.md             # runtime — one line per closed escalation
+    README.md          # config  — reference: records managed by `anthill escalation`
+    LOG.md             # runtime — `anthill escalation` closed-record log
 ```
 
 ## Adoption rule

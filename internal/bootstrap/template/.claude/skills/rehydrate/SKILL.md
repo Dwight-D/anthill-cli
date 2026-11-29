@@ -25,8 +25,8 @@ run `/rehydrate`, end the session, start a fresh one, invoke
    done), and a one-line pointer (branch, file, blocking reason). Position only — findings live in
    their durable homes, not here.
 3. **Sweep the rest of the durable set.** Agenda current (user intent
-   only)? Routine choices in the decisions log? Pending escalation
-   records persisted? Plans or decisions that exist nowhere else → a
+   only)? Routine choices in the decisions log? Open questions
+   awaiting the user stated on the board? Plans or decisions that exist nowhere else → a
    Notes section at the end of the board file.
 4. **Commit** the supervisor artifacts, path-scoped.
 5. **Confirm** in one line: what was snapshotted, and that `/supervisor`

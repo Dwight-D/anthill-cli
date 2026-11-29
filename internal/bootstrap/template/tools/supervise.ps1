@@ -5,7 +5,7 @@
 #
 # Elevation must happen at launch — the harness forbids in-session
 # escalation by design, and subagents inherit this session's mode, so the
-# whole supervisor->dispatcher->worker tree runs elevated from this one flag.
+# whole supervisor->worker tree runs elevated from this one flag.
 #
 # Smoke-test note (first run): if your CLI version treats the argument after
 # --remote-control as a session NAME rather than the prompt, insert a name

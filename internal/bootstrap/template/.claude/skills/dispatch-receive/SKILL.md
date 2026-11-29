@@ -31,12 +31,12 @@ the item you hold.
 
   Never `claim`, `close`, `release`, `approve`, `set`, or touch any other
   item. Everything else about the item is your sender's.
-- **Never write escalation files.** If you hit a decision beyond your
-  authority (an open design choice, a never-auto boundary, a contradiction
-  in the item), stop and return `outcome: escalate` with the full record
-  body inline: your Question stated verbatim-ready, context and what you
-  attempted, options contrasted, and your recommendation. Your sender
-  persists it and blocks the item.
+- **Report decisions beyond your authority.** If you hit one (an open
+  design choice, a never-auto boundary, a contradiction in the item), stop
+  and return `outcome: escalate` with, inline in your final report: the
+  question stated verbatim-ready, context and what you attempted, the
+  options contrasted, and your recommendation. Your sender decides it or
+  reports it further up, and blocks the item while it waits.
 - **Never scope-expand.** Work you discover that isn't this item (a bug an
   audit surfaces, a missing capability) goes in the report as a proposed
   follow-up for the sender to file.
@@ -54,5 +54,5 @@ the item you hold.
   same evidence you passed to `deliver`.
 - Small decisions you took within your authority.
 - Proposed follow-ups (title + one-line value each), if any.
-- For `blocked`: exactly what's blocking. For `escalate`: the full record
-  body as described above.
+- For `blocked`: exactly what's blocking. For `escalate`: the question,
+  context, options and recommendation as described above.

@@ -298,16 +298,9 @@ needed, always point to where the full context can be found — never
 assume the user knows the situation and the trade-offs from a bare
 identifier.
 
-## Agenda
+## Session recycling
 
-`agenda.md` holds user intent only — goals, directives, priorities,
-constraints. No findings or progress; those live in the task board, git
-log, and decision log. Update it whenever user intent changes: remove
-goals as they are fulfilled, add new ones as they surface. Keep it clean:
-remove older directives when given a new goal. Persistent information
-belongs elsewhere — treat the agenda as a summary of the goals being
-worked on and the immediate next steps, not a durable log or planning
-document. The user decides when the session is recycled: when context fills up, the user
+The user decides when the session is recycled: when context fills up, the user
 runs the `rehydrate` skill — land worker state and preserve mission
 state by snapshotting the board to `.anthill/supervisor/board.md`. A
 successor bootstraps

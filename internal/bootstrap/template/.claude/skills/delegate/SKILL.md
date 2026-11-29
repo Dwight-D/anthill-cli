@@ -89,9 +89,11 @@ stage the run ended on); then:
   written. Otherwise the item is blocked: diagnose (resource health per
   bindings, a missing recipe), fix, relaunch (the plan claim returns it to
   `in-progress`); or report to the user.
-- `escalate` — persist the escalation body with the `escalate` skill (record
-  file, `block`), decide within the controller's authority or route it to the
-  user with the recommendation; on the answer apply it (write it to
+- `escalate` — read the question, options and recommendation the run
+  returns. Decide within the controller's authority, or report them upward to
+  the parent agent — the top-level session asks the user — with the item
+  blocked on the question (`anthill backlog block <KEY> "<the question>"`)
+  while it waits; on the answer apply it (write it to
   `instructions.md`, edit `spec.md`, clear slots as needed), relaunch.
 
 ## 6. Never

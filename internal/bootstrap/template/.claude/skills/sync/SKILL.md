@@ -66,7 +66,7 @@ the diff, rescue trapped config, then force. When in doubt, reconcile by hand.
 ## Boundaries
 
 - **General tier only.** `sync` moves `.claude/skills/*`. It never edits
-  `.anthill/` config, backlog items, escalation records, or queue state.
+  `.anthill/` config, backlog items, or queue state.
 - **No local skill authorship.** The only edit `sync` makes to a skill is
   reverting it to the exact upstream text. You never hand-write skill content to
   "resolve" a conflict — a framework gap is flagged upstream, not forked here.
