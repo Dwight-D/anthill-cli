@@ -2,9 +2,9 @@
 
 Release notes for the Anthill CLI. Newest first.
 
-## Unreleased
+## 0.3.1 â€” 2026-11-29
 
-### Changed — embedded template re-vendored at anthill-fw `8032d12`
+### Changed ï¿½ embedded template re-vendored at anthill-fw `8032d12`
 
 Updates the `supervisor` skill. Consumer action: `anthill sync`.
 
