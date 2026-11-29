@@ -39,7 +39,9 @@ try {
     if ($LASTEXITCODE -ne 0) { Fail "git archive failed" }
     $out = Join-Path $tmp 'out'
     New-Item -ItemType Directory $out | Out-Null
-    tar -xf $tar -C $out
+    $winTar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (-not (Test-Path $winTar)) { Fail "Windows tar not found at $winTar" }
+    & $winTar -xf $tar -C $out
     if ($LASTEXITCODE -ne 0) { Fail "tar extract failed" }
     foreach ($f in $excluded) { Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $out $f) }
 
