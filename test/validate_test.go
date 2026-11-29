@@ -78,9 +78,6 @@ var violationCases = []violationCase{
 		writeItem(t, root, "cli", 13, "dup-id", readyFields("D1", "cli"), "")
 		writeItem(t, root, "dev", 13, "dup-id", readyFields("D2", "dev"), "")
 	}},
-	{"stage-coherence", key(15), func(t *testing.T, root string) {
-		writeItem(t, root, "cli", 15, "stale-stage", withField(readyFields("S", "cli"), "stage", "implement"), "")
-	}},
 	{"stray-file", "notes.txt", func(t *testing.T, root string) {
 		writeRaw(t, filepath.Join(backlogDir(root), "cli", "notes.txt"), "x")
 	}},
@@ -211,6 +208,29 @@ func TestValidateStrictPromotesWarnings(t *testing.T) {
 	wantExit(t, r, 0)
 	wantContains(t, r.stdout, "warn: "+key(1)+": change-type-vocab: ", "validate warning")
 	wantExit(t, runIn(t, root, "backlog", "validate", "--strict"), 3)
+}
+
+// TestValidateStageCoherenceWarns covers §5.6: a stage on an item whose
+// status is not in-progress, blocked or validation is a warning (exit 0), not
+// a violation; --strict promotes it. A stage on a live item is silent.
+func TestValidateStageCoherenceWarns(t *testing.T) {
+	root := mkTree(t)
+	writeItem(t, root, "cli", 1, "stale-stage", withField(readyFields("S", "cli"), "stage", "implement"), "")
+	r := runIn(t, root, "backlog", "validate")
+	wantExit(t, r, 0)
+	wantContains(t, r.stdout, "warn: "+key(1)+": stage-coherence: ", "validate warning")
+	wantExit(t, runIn(t, root, "backlog", "validate", "--strict"), 3)
+
+	root = mkTree(t)
+	for i, st := range []string{"in-progress", "blocked", "validation"} {
+		writeAtStatus(t, root, i+1, "live-"+st, st)
+		wantExit(t, runIn(t, root, "backlog", "stage", key(i+1), "implement"), 0)
+	}
+	r = runIn(t, root, "backlog", "validate", "--strict")
+	wantExit(t, r, 0)
+	if strings.Contains(r.stdout+r.stderr, "stage-coherence") {
+		t.Fatalf("live item with stage reported: %s", r.stdout)
+	}
 }
 
 // TestValidateRequiresSchemaStamp covers the migration gate: a tree with items

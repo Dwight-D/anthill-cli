@@ -79,28 +79,43 @@ func TestStageJSONAndShow(t *testing.T) {
 	wantContains(t, r.stdout, "spec", "list --fields stage")
 }
 
-// TestStageGuards covers §5.2 refusals: unknown stage 3; any status other than
-// in-progress 6; another claimant 6 unless --force; usage errors 2.
+// TestStageGuards covers §5.2 refusals: unknown stage 3; usage errors 2;
+// unknown item 4. There is no status check, no claimant check and no --force.
 func TestStageGuards(t *testing.T) {
 	root := mkTree(t)
 	p := stageItem(t, root)
 	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "bogus", "--by", "worker-a"), 3)
-	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "implement", "--by", "worker-b"), 6)
 	if _, ok := readFrontmatter(t, p)["stage"]; ok {
 		t.Fatal("refused stage must not be written")
 	}
-	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "implement", "--by", "worker-b", "--force"), 0)
-	wantFM(t, readFrontmatter(t, p), "stage", "implement")
-
-	for i, st := range []string{"new", "triaged", "validation", "blocked", "parked", "done", "discarded"} {
-		n := 10 + i
-		writeAtStatus(t, root, n, "s-"+st, st)
-		wantExit(t, runIn(t, root, "backlog", "stage", key(n), "plan", "--by", "worker-a", "--force"), 6)
-	}
+	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "implement", "--by", "worker-a", "--force"), 2)
 
 	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "plan", "--clear", "--by", "worker-a"), 2)
 	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "--by", "worker-a"), 2)
 	wantExit(t, runIn(t, root, "backlog", "stage", key(99), "plan"), 4)
+}
+
+// TestStageAnyStatusAnyActor covers the amended §5.2/§5.10: stage and
+// stage --clear succeed from every status (terminal included) and for a
+// non-claimant actor, without --force, and log the actor.
+func TestStageAnyStatusAnyActor(t *testing.T) {
+	root := mkTree(t)
+	p := stageItem(t, root)
+	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "implement", "--by", "worker-b"), 0)
+	wantFM(t, readFrontmatter(t, p), "stage", "implement")
+	wantContains(t, readAll(t, p), "stage implement by worker-b", "Log line")
+
+	for i, st := range []string{"new", "triaged", "validation", "blocked", "parked", "done", "discarded"} {
+		n := 10 + i
+		writeAtStatus(t, root, n, "s-"+st, st)
+		wantExit(t, runIn(t, root, "backlog", "stage", key(n), "plan", "--by", "worker-z"), 0)
+		wantFM(t, readFrontmatter(t, findAny(t, root, n)), "stage", "plan")
+		wantExit(t, runIn(t, root, "backlog", "stage", key(n), "--clear", "--by", "worker-y"), 0)
+		if _, ok := readFrontmatter(t, findAny(t, root, n))["stage"]; ok {
+			t.Fatalf("%s: --clear must remove stage", st)
+		}
+		wantFilePresent(t, filepath.Join(workDirOf(root, n), ".gitignore"))
+	}
 }
 
 // TestStageClear covers stage --clear: removes the field and logs it.
@@ -108,7 +123,8 @@ func TestStageClear(t *testing.T) {
 	root := mkTree(t)
 	p := stageItem(t, root)
 	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "plan", "--by", "worker-a"), 0)
-	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "--clear", "--by", "worker-b"), 6)
+	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "--clear", "--by", "worker-b"), 0)
+	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "plan", "--by", "worker-a"), 0)
 	wantExit(t, runIn(t, root, "backlog", "stage", key(1), "--clear", "--by", "worker-a"), 0)
 	if _, ok := readFrontmatter(t, p)["stage"]; ok {
 		t.Fatal("--clear must remove stage")

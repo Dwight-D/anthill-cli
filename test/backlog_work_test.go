@@ -248,8 +248,8 @@ func TestWorkClearHistoryNumbering(t *testing.T) {
 	wantContains(t, readAll(t, p), "work --clear tests by", "Log line")
 }
 
-// TestWorkClearRefusals covers unknown slot (3) and terminal items (6, nothing
-// moved); every one of the 8 slots is clearable.
+// TestWorkClearRefusals covers unknown slot (3, nothing moved); every one of
+// the 8 slots is clearable, and --clear succeeds on terminal items.
 func TestWorkClearRefusals(t *testing.T) {
 	root := mkTree(t)
 	workItem(t, root)
@@ -268,8 +268,9 @@ func TestWorkClearRefusals(t *testing.T) {
 	writeAtStatus(t, root, 2, "d", "done")
 	rel2 := ".anthill/backlog/work/" + key(2) + "/"
 	mkDoc(t, root, rel2+"research.md", "keep\n")
-	wantExit(t, runIn(t, root, "backlog", "work", key(2), "--clear", "research"), 6)
-	wantFilePresent(t, filepath.Join(workDirOf(root, 2), "research.md"))
+	wantExit(t, runIn(t, root, "backlog", "work", key(2), "--clear", "research", "--by", "other"), 0)
+	wantFileGone(t, filepath.Join(workDirOf(root, 2), "research.md"))
+	wantFilePresent(t, filepath.Join(workDirOf(root, 2), "history", "research.1.md"))
 }
 
 // TestWorkTerminalAndMissing covers §5.4: work reads terminal items (exit 0)

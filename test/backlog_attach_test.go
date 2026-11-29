@@ -44,8 +44,7 @@ func TestAttachStoresRootRelativePath(t *testing.T) {
 }
 
 // TestAttachRefusals covers exit codes: slots produced only by loop roles and
-// unknown slots 3; path outside the root 3; missing path 4; directory 3;
-// terminal items 6.
+// unknown slots 3; path outside the root 3; missing path 4; directory 3.
 func TestAttachRefusals(t *testing.T) {
 	root := mkTree(t)
 	writeItem(t, root, "cli", 1, "a", readyFields("A", "cli"), "## Log\n")
@@ -59,22 +58,20 @@ func TestAttachRefusals(t *testing.T) {
 	wantExit(t, runIn(t, root, "backlog", "attach", key(1), "spec", filepath.Join(root, "docs")), 3)
 	wantExit(t, runIn(t, root, "backlog", "attach", key(99), "spec", doc), 4)
 	wantFileGone(t, filepath.Join(workDirOf(root, 1), "spec.attach"))
-
-	writeAtStatus(t, root, 2, "d", "done")
-	writeAtStatus(t, root, 3, "x", "discarded")
-	wantExit(t, runIn(t, root, "backlog", "attach", key(2), "spec", doc), 6)
-	wantExit(t, runIn(t, root, "backlog", "attach", key(3), "spec", doc), 6)
 }
 
 // TestAttachNoClaimantCheck covers §5.3: attaching is controller preparation
-// and applies to any non-terminal status regardless of claimant.
+// and applies to every status, terminal included, regardless of claimant.
 func TestAttachNoClaimantCheck(t *testing.T) {
 	root := mkTree(t)
 	doc := mkDoc(t, root, "docs/s.md", "spec\n")
-	for i, st := range []string{"new", "triaged", "in-progress", "validation", "blocked", "parked"} {
+	for i, st := range []string{"new", "triaged", "in-progress", "validation", "blocked", "parked", "done", "discarded"} {
 		n := i + 1
 		writeAtStatus(t, root, n, "s-"+st, st)
 		wantExit(t, runIn(t, root, "backlog", "attach", key(n), "context", doc, "--by", "someone-else"), 0)
+		wantFilePresent(t, filepath.Join(workDirOf(root, n), "context.attach"))
+		wantExit(t, runIn(t, root, "backlog", "attach", key(n), "context", "--detach", "--by", "someone-else"), 0)
+		wantFileGone(t, filepath.Join(workDirOf(root, n), "context.attach"))
 	}
 }
 
