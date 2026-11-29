@@ -2,7 +2,7 @@
 
 Release notes for the Anthill CLI. Newest first.
 
-## Unreleased
+## 0.3.0 — 2026-11-29
 
 ### Added — task-loop stage and work directory, schema 4 (ANT-11)
 
@@ -45,7 +45,7 @@ step would have written and clearing fields that no longer apply.
 - Unchanged: `list --ready`, `next`, `claim --next`, `approve`,
   `fast-track`, `unapprove`, and the refusal of `set status=`/`set dispatch=`.
 
-### Changed � embedded template re-vendored at anthill-fw `73c8ad0`
+### Changed � embedded template re-vendored at anthill-fw `73c8ad0`
 
 The template carries the task-loop framework: the `delegate` skill, the
 `.anthill/task-loop/bindings.md` project-config file, backlog schema 4 in
