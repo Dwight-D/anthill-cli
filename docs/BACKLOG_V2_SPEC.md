@@ -43,6 +43,9 @@ it owns.
 | `change-type` | project vocabulary (`workstreams.md`) | triage | What kind of change; out-of-vocabulary values warn. |
 | `risk` | `additive` \| `reversible` \| `behavior-change` \| `subjective` | triage | Reversibility class. |
 | `verify` | string | triage / refined by worker | Headless acceptance test, or `none`. Required for `disposition: auto`. |
+| `research` | `none` \| `needed` \| a root-relative path | `plan` verb; `attach` (path) | Whether the item needs research before a spec: `none`, `needed`, or the path of existing research. Absent = undecided. |
+| `spec` | `brief` \| `full` \| a root-relative path | `plan` verb; `attach` (path) | How the spec is produced: a 10-30 line `brief` spec, a `full` spec, or the path of an existing spec. Absent = undecided. |
+| `test` | flow list of `none`, `build`, `manual`, `unit`, `http`, `unity-play`, `ui-flow` | `plan` verb | How the change is tested. Any of `unit`, `http`, `unity-play`, `ui-flow` is a tested mode. `none` appears only alone. Absent = undecided. |
 | `source` | string | submitter | Free text: where it came up (a session, a doc, a conversation). |
 | `hint` | string | submitter | Non-binding workstream hint; stripped when the item leaves `intake/`. |
 | `note` | string | anyone via `set` | Free text. Carries no machine semantics. |
@@ -63,7 +66,7 @@ Derived:
 ### 1.2 Body sections
 
 The body is markdown under fixed `##` headings. Unknown headings are preserved
-verbatim. The CLI creates the skeleton on `new` and appends to `## Evidence`
+verbatim. The CLI creates the skeleton on `new` and appends to `## Plan`, `## Evidence`
 and `## Log`; it never rewrites prose.
 
 ```
@@ -79,6 +82,11 @@ and `## Log`; it never rewrites prose.
 <triage's reasoning: why this workstream / disposition / priority; the
  value verdict in prose.>
 
+## Plan
+<dated entries appended by `plan --plan-file`: `**<RFC3339 UTC>** - <actor>`
+ then the planner's text (approach, files to read, validation, open
+ questions).>
+
 ## Evidence
 <appended by `deliver --evidence`: what was run, exit codes, artifacts.>
 
@@ -91,7 +99,7 @@ and `## Log`; it never rewrites prose.
 
 ```
 .anthill/backlog/
-  workstreams.md          project vocabulary (frontmatter: schema: 4, key-prefix: ANT, …) + stream profiles
+  workstreams.md          project vocabulary (frontmatter: schema: 5, key-prefix: ANT, …) + stream profiles
   bindings.md             how this project runs the mechanism
   CHANGELOG.md            one line per closed item
   sequence                highest item number ever allocated (one integer)
@@ -435,9 +443,14 @@ anthill backlog park <id> "<reason>" / unpark <id>
 anthill backlog close <id> --done ["…"] | --reject "…" | --discard "…" | --remove "…"
 anthill backlog stage <id> <stage> [--by h]   # any status, any claimant
 anthill backlog stage <id> --clear [--by h]
+anthill backlog plan <id> [--research none|needed] [--spec brief|full] [--test <mode>[,<mode>...]]
+                          [--plan-file <path>] [--acceptance-file <path>]
+                          [--clear research|spec|test]... [--force] [--by h] [--json]
 anthill backlog attach <id> <slot> <path> [--replace]    # slots: instructions requirements research context spec
 anthill backlog attach <id> <slot> --detach
 anthill backlog work <id> [--init] [--clear <slot>]… [--json]
+anthill backlog work <id> --start [--placement current|branch|worktree] [--branch <name>]
+                          [--checkout <dir>] [--worktree <path>] --json
 anthill backlog set <id> key=value …    free fields only: title summary value source hint
                                          note priority disposition change-type risk verify
                                          workstream (moves file)
@@ -450,6 +463,22 @@ unknown stage exits 3; it succeeds from any status and whoever holds the
 claim. Setting the current value is a no-op (exit 0, no Log line). Otherwise it appends the Log line `stage <value>
 by <actor>` (`stage cleared by <actor>`).
 
+`plan` records the item's plan. At least one field flag, `--plan-file`,
+`--acceptance-file` or `--clear` is required (exit 3). `--research`, `--spec`
+and `--test` accept only the keywords and modes of section 1.1 (exit 3); paths are
+written by `attach`. Fields are fill-only: a field that holds a different
+value is refused with exit 5 naming the field and its value, nothing is
+written (the call is atomic), the same value is a no-op, `--force`
+overwrites. `--clear <field>` (repeatable) empties a field.
+`--plan-file` appends the file's trimmed content as one entry to `## Plan`
+(an empty file is exit 3). `--acceptance-file` writes `## Acceptance` only
+when that section is empty; otherwise exit 5, also under `--force`. One Log
+line lists the change: `plan research=none spec=brief test=unit,http by
+<actor>` (a cleared field shows as `research=`; `note` marks an appended plan
+entry, `acceptance` a drafted acceptance); a call that changes nothing logs
+nothing. It succeeds from any status and whoever holds the claim. `set
+research=...`, `spec=...` and `test=...` are refused (exit 3) and name `plan`.
+
 `attach` points an attachable slot at a document: `<path>` (relative to the
 CWD) must be an existing regular file inside the installation root (exit 4
 when missing, 3 when outside) and is stored root-relative. A present
@@ -457,7 +486,11 @@ when missing, 3 when outside) and is stored root-relative. A present
 an existing `<slot>.attach` is overwritten. `api`, `tests` and `test-report`
 are not attachable (exit 3). `--detach` removes the attachment (exit 4 when
 absent). It succeeds from any status and whoever holds the claim. Logs `attach
-<slot> <path>` (`detach <slot>`).
+<slot> <path>` (`detach <slot>`). For `spec` and `research` the path is stored
+in the item's field of the same name (overwriting a keyword or earlier path)
+and `--detach` empties the field (exit 4 when it holds no path); `instructions`,
+`requirements` and `context` use `<slot>.attach` pointer files in the work
+directory.
 
 `work` reports the work directory and is read-only by default (a terminal
 item still reads). `--init` creates the directory and `work/.gitignore`.
@@ -480,8 +513,12 @@ item still reads). `--init` creates the directory and `work/.gitignore`.
 ```
 
 (shown abridged: every slot key is always present, in canonical order.)
+The object also carries `"plan": { "research": "", "spec": "docs/x.md", "test": ["unit"] }`
+(`""` / `[]` when undecided) and `"acceptance": true` when `## Acceptance`
+holds non-whitespace text.
 `kind` is `empty`, `file`, `attached`, `broken` (attachment target missing;
-`filled: false`) or `conflict` (both `.md` and `.attach`; `filled: false`);
+`filled: false`) or `conflict` (both `.md` and an attachment: a pointer file, or for
+`spec` / `research` a path in the item field; `filled: false`);
 each `broken` or `conflict` slot adds a line to `problems`. A `.md` of zero
 bytes or whitespace only is `empty`. `test-report.result` is the first
 `Result: pass|fail|error` line of the report, `unknown` when the slot is
@@ -491,12 +528,49 @@ absolute installation root and `abs-path` the absolute path of a filled
 slot (native separators; omitted for an empty slot).
 Human output is one line per slot (`<slot> <kind> <path>`) then `stage`.
 
+`work <id> --start --json` is the task loop's preflight. In order it creates
+the work directory, records the claimant found, claims the item as
+`task-loop:<KEY>` (unless it is already `in-progress` under that handle),
+verifies the placement, reads the bindings, and prints the `work --json`
+object with a `start` key; it writes no `stage`. `--start` requires `--json`
+(exit 3) and takes no `--init` / `--clear`. Exit 4 when the item does not exist;
+placement and bindings problems are data, exit 0.
+
+```json
+"start": {
+  "claimed": true, "claimed-by-before": "supervisor:worker-cli",
+  "placement": { "mode": "branch", "ok": true, "reason": "",
+                 "branch": "task-loop-ANT-51", "checkout": "E:/proj/anthill-cli", "repo": "" },
+  "bindings":  { "exists": true, "recipes": ["unit"],
+                 "path-bound": [ { "section": "recipe:unity-play", "value": "the Editor at E:/game" } ] }
+}
+```
+
+Placement (read-only git, run in `--checkout` else the working directory):
+without `--placement` the object is `{ "mode": "", "ok": true }` with empty
+strings; `current` reports the current branch; `branch` (needs `--branch`) is
+`ok` when the current branch equals the name, else `reason` is `placement
+mismatch: expected <name>, found <current or (detached)>`; `worktree` (needs
+`--branch` and `--worktree`) is `ok` when the path is the toplevel of its
+repository, on the named branch, and a linked worktree (`repo` is the first
+`worktree` line of `git worktree list --porcelain`). Mismatch reasons:
+`placement mismatch: expected worktree <path> on <name>, found <toplevel or git
+error> on <current>` and `placement mismatch: <path> is the main checkout, not a
+linked worktree`. A git command that cannot run gives `ok` false and
+`placement: <git error>`. A missing required flag is exit 3.
+
+Bindings (`.anthill/task-loop/bindings.md`): `exists`; `recipes` lists every
+tested mode with a `### <mode>` heading under `## Test recipes`; `path-bound`
+lists every line starting (after an optional list marker) with `Path-bound:`,
+`section` being `build-gate` (under `## Build gate`), `test-compile-gate`
+(under `## Test compile gate`) or `recipe:<mode>`, `value` the rest of the line.
+
 ### 6.6 Health and migration
 
 ```
 anthill backlog validate [--strict]     per-item violations, rule names, ids
 anthill doctor                           same rules, same listing (never a bare count)
-anthill backlog migrate [--dry-run] [--key-prefix XXX]   v1 → v2 (§9) then v2 → v3 (keys), then v3 → v4 (stage), idempotent
+anthill backlog migrate [--dry-run] [--key-prefix XXX]   v1 → v2 (§9) then v2 → v3 (keys), then v3 → v4 (stage), v4 → v5 (plan), idempotent
 anthill backlog renumber <id> [--to N]   move an item to another key number (ITEM_KEYS_SPEC.md §3.3)
 anthill backlog prune [--older-than d] [--dry-run]   purge discarded/ (manual, never automatic)
 anthill session link|touch|list|prune    §5
@@ -508,12 +582,13 @@ anthill backlog reporter <id>            re-resolve an untriaged item's reporter
 [`ITEM_KEYS_SPEC.md`](ITEM_KEYS_SPEC.md) §3.3 as well: `key-prefix-missing`,
 `key-prefix-invalid`, `filename-form`, `id-unique` (by number across every
 directory), `former-id-unique`. Task-loop rules: the warning `stage-coherence` (a stage on an item
-that is not `in-progress`, `blocked` or `validation`), `slot-conflict` (a slot
-with both `.md` and `.attach`), `attach-target` (an `.attach` whose target is
-missing) and the warning `work-orphan` (a `work/<dir>` that resolves to no
+that is not `in-progress`, `blocked` or `validation`), `plan-value` (a `research` / `spec` keyword outside section 1.1, a `test` entry outside
+the modes, a duplicate, or `none` with company), `slot-conflict` (a slot
+with both `.md` and an attachment), `attach-target` (an attachment, or a
+`spec` / `research` path, whose target is missing) and the warning `work-orphan` (a `work/<dir>` that resolves to no
 item). Intake rule: the warning `description-missing` (a `new` item with no
 text under `## Description`). The `work/` directory is never a workstream and never reported as a
-stray file. A tree whose `workstreams.md` is not stamped `schema: 4` while it
+stray file. A tree whose `workstreams.md` is not stamped `schema: 5` while it
 holds items is refused (exit 6) until migrated; a tree stamped with a schema
 newer than the CLI's is refused by every verb, `migrate` included (exit 6,
 `upgrade anthill`).
@@ -606,11 +681,11 @@ call the same CLI verb so the ledger has one writer.
 
 ---
 
-## 9. Migration (v1 → v2 → v3 → v4)
+## 9. Migration (v1 → v2 → v3 → v4 → v5)
 
 This is the one section allowed to speak in terms of the previous designs.
 
-`anthill backlog migrate` runs three idempotent passes and stamps `schema: 4`
+`anthill backlog migrate` runs four idempotent passes and stamps `schema: 5`
 (plus `key-prefix`) into `workstreams.md` frontmatter so `validate` knows
 which rules apply. The second pass, v2 → v3, keys every item still filed as
 `<slug>.md`: numbers in `created-at` order, renames to `NNNN-<slug>.md`,
@@ -621,8 +696,13 @@ maps the fields. The third pass, v3 → v4, adds the optional `stage` field
 and the reserved `work/` directory: it changes no item file and refuses
 (exit 6, before any change) a tree whose `work/` holds `*.md` files directly,
 a workstream named `work`, which must be renamed first (`set <id>
-workstream=…` per item). A CLI on schema 3 treats a schema-4 tree as needing
-migration, and its `migrate` would re-stamp `schema: 3`: never run an older
+workstream=…` per item). The fourth pass, v4 → v5, adds the optional plan
+fields `research`, `spec` and `test` and the `## Plan` section, and stores the
+`spec` and `research` attachments in the item's fields: every
+`work/<KEY>/spec.attach` and `research.attach` whose item exists is written
+into the item's `spec` / `research` field and the pointer file deleted (Log
+line `migrate schema 4 → 5`). A CLI on schema 4 treats a schema-5 tree as needing
+migration, and its `migrate` would re-stamp `schema: 4`: never run an older
 CLI's `migrate` on a migrated tree.
 
 | v1 | v2 |

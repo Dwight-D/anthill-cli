@@ -96,17 +96,35 @@ func (a *App) newBacklogAttach() *cobra.Command {
 }
 
 func (a *App) newBacklogWork() *cobra.Command {
-	var init bool
+	var init, start bool
 	var clear []string
 	var by string
+	var pl backlog.PlacementOptions
 	cmd := &cobra.Command{
-		Use:   "work <id> [--init] [--clear <slot>]...",
+		Use:   "work <id> [--init] [--clear <slot>]... | <id> --start [--placement current|branch|worktree] --json",
 		Short: "Show an item's task-loop work directory and slots (read-only unless --init / --clear)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if start {
+				if !a.json {
+					return validationErr("--start requires --json")
+				}
+				if init || len(clear) > 0 {
+					return validationErr("--start takes no --init or --clear")
+				}
+			} else if pl != (backlog.PlacementOptions{}) {
+				return validationErr("--placement, --branch, --checkout and --worktree need --start")
+			}
 			store, it, err := a.findItem(args[0])
 			if err != nil {
 				return err
+			}
+			if start {
+				sw, err := store.StartWork(it, pl)
+				if err != nil {
+					return wrapStoreErr(err)
+				}
+				return a.emitJSON(sw)
 			}
 			if len(clear) > 0 {
 				moved, err := store.ClearSlots(it, clear, by)
@@ -148,6 +166,11 @@ func (a *App) newBacklogWork() *cobra.Command {
 	cmd.Flags().BoolVar(&init, "init", false, "create the work directory (and work/.gitignore)")
 	cmd.Flags().StringArrayVar(&clear, "clear", nil, "move a slot to history/ (repeatable)")
 	cmd.Flags().StringVar(&by, "by", "", "caller handle for the Log line")
+	cmd.Flags().BoolVar(&start, "start", false, "preflight: claim as task-loop:<KEY>, verify placement, read bindings (needs --json)")
+	cmd.Flags().StringVar(&pl.Mode, "placement", "", "with --start: current|branch|worktree")
+	cmd.Flags().StringVar(&pl.Branch, "branch", "", "with --start: expected branch name")
+	cmd.Flags().StringVar(&pl.Checkout, "checkout", "", "with --start: directory git runs in")
+	cmd.Flags().StringVar(&pl.Worktree, "worktree", "", "with --start --placement worktree: the linked worktree path")
 	return cmd
 }
 

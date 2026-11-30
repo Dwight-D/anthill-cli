@@ -576,3 +576,56 @@ func (s *Store) validateWork(res *ValidateResult, prefix string) error {
 	}
 	return nil
 }
+
+// StartInfo is the `start` object of `work --start --json` (F-IP-C31).
+type StartInfo struct {
+	Claimed         bool            `json:"claimed"`
+	ClaimedByBefore string          `json:"claimed-by-before"`
+	Placement       PlacementResult `json:"placement"`
+	Bindings        *BindingsView   `json:"bindings"`
+}
+
+// StartedWork is the `work --json` object plus the `start` key.
+type StartedWork struct {
+	*WorkView
+	Start StartInfo `json:"start"`
+}
+
+// LoopHandle is the claimant handle a task-loop run holds for an item.
+func LoopHandle(key string) string { return "task-loop:" + key }
+
+// StartWork is the task loop's preflight (F-IP-C31): it creates the work
+// directory, records the claimant found, claims the item as task-loop:<KEY>
+// unless it is already in-progress under that handle, verifies the placement
+// and reads the bindings. It writes no stage. Placement and bindings problems
+// are data in the result.
+func (s *Store) StartWork(it *Item, p PlacementOptions) (*StartedWork, error) {
+	if err := p.Validate(); err != nil {
+		return nil, err
+	}
+	if err := s.EnsureWorkDir(it); err != nil {
+		return nil, err
+	}
+	handle := LoopHandle(it.ID)
+	before := it.ClaimedBy
+	if !(it.Status == StatusInProgress && it.ClaimedBy == handle) {
+		claimed, err := s.Claim(it, handle, "", false)
+		if err != nil {
+			return nil, err
+		}
+		it = claimed
+	}
+	b, err := ReadBindings(s.root)
+	if err != nil {
+		return nil, err
+	}
+	return &StartedWork{
+		WorkView: s.ResolveWork(it),
+		Start: StartInfo{
+			Claimed:         true,
+			ClaimedByBefore: before,
+			Placement:       VerifyPlacement(p),
+			Bindings:        b,
+		},
+	}, nil
+}
