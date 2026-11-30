@@ -3,7 +3,6 @@ package cli
 import (
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -231,7 +230,6 @@ func (a *App) newBacklogSet() *cobra.Command {
 			}
 			var moveTo string
 			var applied []string
-			titleChanged := false
 			for _, p := range pairs {
 				k, v := p[0], p[1]
 				switch {
@@ -251,9 +249,6 @@ func (a *App) newBacklogSet() *cobra.Command {
 					}
 					moveTo = v
 				default:
-					if k == "title" && v != it.Title {
-						titleChanged = true
-					}
 					it.SetField(k, v)
 					applied = append(applied, k+"="+v)
 				}
@@ -287,16 +282,6 @@ func (a *App) newBacklogSet() *cobra.Command {
 					return wrapStoreErr(werr)
 				}
 			}
-			renamed := false
-			if titleChanged {
-				// The filename's slug tail follows the title (cosmetic; the
-				// number is the id).
-				r, err := store.RenameForTitle(it, "")
-				if err != nil {
-					return wrapStoreErr(err)
-				}
-				renamed = r
-			}
 			if a.json {
 				return a.emitJSON(viewItem(it, false))
 			}
@@ -305,9 +290,6 @@ func (a *App) newBacklogSet() *cobra.Command {
 			}
 			if moved {
 				a.note("moved %s → %s/", it.ID, moveTo)
-			}
-			if renamed {
-				a.note("renamed %s → %s", it.ID, filepath.Base(it.Path))
 			}
 			a.answer("%s", it.ID)
 			return nil

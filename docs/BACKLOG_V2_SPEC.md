@@ -29,7 +29,7 @@ it owns.
 
 | key | type | set by | meaning |
 |---|---|---|---|
-| `title` | string, required | submitter | One line. The id is the item's key (`ANT-74`, [`ITEM_KEYS_SPEC.md`](ITEM_KEYS_SPEC.md) §1), not the title; the title's slug is only the cosmetic tail of the filename and follows a title edit. |
+| `title` | string, required | submitter | One line. The id is the item's key (`ANT-74`, [`ITEM_KEYS_SPEC.md`](ITEM_KEYS_SPEC.md) §1), not the title; the filename's slug is the title slug at creation and stays fixed across title edits. |
 | `former-id` | string | CLI on `migrate` | The pre-key slug id an item was filed under before the key scheme; accepted as a reference by every verb. Never set by `set`. |
 | `summary` | string | submitter or triage | One or two sentences: what the change is. Shown in every list view. Required from `triaged` onward. |
 | `value` | string, required | submitter | The pain it removes or the potential it unlocks. The triage currency. |
@@ -105,7 +105,7 @@ and `## Log`; it never rewrites prose.
 Item files are named `NNNN-<slug>.md` inside those directories: the
 zero-padded key number (`0074`) followed by the title slug. The id is the key
 `<key-prefix>-N` (`ANT-74`); the number is allocated sequentially, never
-reused, and parsed from the filename; the slug tail is cosmetic. Every verb
+reused, and parsed from the filename; the slug tail is fixed at creation. Every verb
 accepts the key (case-insensitive), the bare number, or a former id. The
 full contract — allocation, resolution, `renumber`, validation rules — is
 [`ITEM_KEYS_SPEC.md`](ITEM_KEYS_SPEC.md) §1–§3.

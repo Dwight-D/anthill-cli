@@ -59,7 +59,7 @@ anthill backlog close ant-74 --done "shipped"
 
 | key | values | set by |
 |---|---|---|
-| `title` | one line, the human label; the slug in the item's filename derives from it and is cosmetic | submitter |
+| `title` | one line, the human label; the slug in the item's filename derives from it at creation and stays fixed | submitter |
 | `summary` | one or two sentences: what the change is (required from `triaged` on) | submitter or triage |
 | `value` | the pain it removes or the potential it unlocks | submitter |
 | `workstream` | a directory under `.anthill/backlog/`; absent in `intake/` | triage |
@@ -154,8 +154,8 @@ hyphen, and a positive integer without padding (`ANT-74`, `BH-3`).
   between directories; only `renumber` (after a branch-merge collision
   gave two items the same number) assigns a new one.
 - **Filename:** `NNNN-<slug>.md` — the number zero-padded to at least four
-  digits, a dash, and the title slug (lowercase, dash-separated, ≤40 chars; cosmetic
-  — `set title=…` renames the file, the number stays). The key is read
+  digits, a dash, and the title slug (lowercase, dash-separated, ≤40 chars; fixed at
+  creation — `set title=…` leaves the filename unchanged). The key is read
   from the leading digits plus the prefix; it is unique across `intake/`,
   all workstream directories, `done/`, and `discarded/` (`validate`
   reports a duplicate number as `id-unique`).

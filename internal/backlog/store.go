@@ -613,31 +613,6 @@ func (s *Store) relocate(it *Item, dir string) error {
 	return nil
 }
 
-// RenameForTitle renames the item file so its cosmetic slug follows the
-// current title (same number, same directory), appending a Log line. It
-// reports whether the file moved. An item without a number is left alone.
-func (s *Store) RenameForTitle(it *Item, by string) (bool, error) {
-	if it.Number == 0 || it.Path == "" {
-		return false, nil
-	}
-	oldName := filepath.Base(it.Path)
-	newName := FormatFilename(it.Number, Slug(it.Title))
-	if newName == oldName {
-		return false, nil
-	}
-	it.appendLog("rename "+oldName+" → "+newName, ResolveActor(by), "", "")
-	oldPath := it.Path
-	it.Path = filepath.Join(filepath.Dir(oldPath), newName)
-	if err := s.persist(it); err != nil {
-		it.Path = oldPath
-		return false, err
-	}
-	if err := os.Remove(oldPath); err != nil && !os.IsNotExist(err) {
-		return true, fmt.Errorf("remove old file %s after rename: %w", oldPath, err)
-	}
-	return true, nil
-}
-
 // Delete removes an item file (terminal close). The freed number is recorded
 // in `sequence` first so it is never reused (ITEM_KEYS_SPEC.md §2.1).
 func (s *Store) Delete(it *Item) error {
