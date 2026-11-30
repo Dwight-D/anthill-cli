@@ -50,6 +50,10 @@ type Item struct {
 	Number int    `yaml:"-"`
 	Path   string `yaml:"-"`
 	Body   string `yaml:"-"`
+
+	// ReviewFile is the derived review-file value, filled by Store.FillReview
+	// (it needs the work directory); "" until then.
+	ReviewFile string `yaml:"-"`
 }
 
 // RealVerify reports whether v is a concrete acceptance test (non-empty and not
@@ -69,6 +73,29 @@ func (it *Item) Ready() bool {
 func (it *Item) Active() bool {
 	return it.Status == StatusInProgress || it.Status == StatusValidation
 }
+
+// ReviewReason returns why the item waits for a human: escalated,
+// research-review, spec-review, blocked or validation (escalated wins over
+// blocked), or "" when it does not.
+func (it *Item) ReviewReason() string {
+	switch {
+	case it.Stage == StageEscalated:
+		return StageEscalated
+	case it.Stage == StageResearchReview:
+		return StageResearchReview
+	case it.Stage == StageSpecReview:
+		return StageSpecReview
+	case it.Status == StatusBlocked:
+		return StatusBlocked
+	case it.Status == StatusValidation:
+		return StatusValidation
+	}
+	return ""
+}
+
+// NeedsReview reports whether the item waits for a human: status validation
+// or blocked, or stage research-review, spec-review or escalated.
+func (it *Item) NeedsReview() bool { return it.ReviewReason() != "" }
 
 // Terminal reports whether the item is archived (done or discarded).
 func (it *Item) Terminal() bool {

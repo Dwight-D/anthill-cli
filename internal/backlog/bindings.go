@@ -87,8 +87,12 @@ func ReadBindings(root string) (*BindingsView, error) {
 		case h2 == "test recipes" && IsTestedMode(h3):
 			section = "recipe:" + h3
 		}
+		val := strings.TrimSpace(rest)
+		if strings.EqualFold(val, "none") || (strings.HasPrefix(val, "<") && strings.HasSuffix(val, ">")) {
+			continue
+		}
 		if section != "" {
-			v.PathBound = append(v.PathBound, PathBound{Section: section, Value: strings.TrimSpace(rest)})
+			v.PathBound = append(v.PathBound, PathBound{Section: section, Value: val})
 		}
 	}
 	return v, nil

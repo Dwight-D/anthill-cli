@@ -4,6 +4,12 @@ Release notes for the Anthill CLI. Newest first.
 
 ## Unreleased
 
+### Added - review queue
+
+- `backlog list --review` lists every item waiting for a human (status `validation` or `blocked`, or stage `research-review`, `spec-review`, `escalated`) with default columns `id,review-reason,review-file,title`. `review-reason` and `review-file` are listing fields (`--fields`, `--json`); `Item.NeedsReview()` is the predicate.
+- TUI Now board: a "Needs review" block with one row per such item (reason and file); gate-stopped and escalated items leave the running rows; blocked items get rows.
+- Bindings: a `Path-bound:` value `none` or an unfilled `<...>` placeholder is not an entry. `attach --help` names where spec/research and the other slots are stored.
+
 ### Added - item plan (schema 5)
 
 - Item fields `research` (`none` | `needed` | a path), `spec` (`brief` | `full` | a path) and `test` (flow list of test modes) with the `## Plan` body section; `show`, `list --fields` and the item JSON carry them. `set` refuses them (exit 3) and names `plan`.

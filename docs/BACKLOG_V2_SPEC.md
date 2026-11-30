@@ -62,6 +62,9 @@ it owns.
 Derived:
 - **ready** — `status == triaged && dispatch != proposed && disposition == auto && verify not in ("", "none")`. The only definition of "an agent may pick this up unattended".
 - **active** — `status in (in-progress, validation)`.
+- **needs-review** — `status in (validation, blocked)` or `stage in (research-review, spec-review, escalated)`: the item waits for a human.
+- **review-reason** (string, listing field) — `escalated`, `research-review`, `spec-review`, `blocked` or `validation` for a needs-review item (`escalated` wins over `blocked`), else empty.
+- **review-file** (string, listing field) — root-relative file to read: the resolved `research` slot path for `research-review`, the resolved `spec` slot path for `spec-review` (an attached document's own path), else the item file.
 
 ### 1.2 Body sections
 
@@ -396,6 +399,7 @@ Filters, all repeatable and AND-ed: `--status`, `--stage`, `--dispatch`, `--disp
 `--reporter`, `--priority`, `--workstream`, `--change-type`, `--risk`,
 `--claimed-by`, `--session`, `--stage`, `--search <substring over title/summary/value>`.
 Presets: `--ready` (derived), `--active` (in-progress + validation),
+`--review` (needs-review items; default columns `id,review-reason,review-file,title`),
 `--untriaged` (status new), `--all` (also walk `done/` and `discarded/`,
 which the default listing skips).
 
@@ -640,8 +644,10 @@ happened.
 
 Single-pane board polled every 2 s (`tea.Tick` → reload): one row per
 active item — id · summary · status · claimed-by · session (first 8 chars) ·
-last-seen age · workstream; a second block for `validation` items awaiting a
-controller; a footer with counts (ready / proposed / blocked). The age comes
+last-seen age · workstream (items stopped at a review gate or escalated are not
+running rows); a "Needs review" block with one row per `NeedsReview` item (key ·
+summary · reason · review file; validation rows add claimant and delivery age);
+a footer with counts (ready / proposed / blocked). The age comes
 from the item's ledger record (the one of the item's `session` first, then
 the most recently seen): `last-seen`, else the recorded transcript's mtime,
 else `-`. Actions: `enter` shows the item full-width (`esc` returns),

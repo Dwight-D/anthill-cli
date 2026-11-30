@@ -59,6 +59,8 @@ func (a *App) newBacklogAttach() *cobra.Command {
 		Use:   "attach <id> <slot> <path> | <id> <slot> --detach",
 		Short: "Point a work-directory slot at an existing document",
 		Long: "Attachable slots: instructions, requirements, research, context, spec.\n" +
+			"A spec or research attachment is stored in the item's spec / research field; the other slots in a\n" +
+			"pointer file <slot>.attach in the work directory.\n" +
 			"<path> must be an existing regular file inside the installation root; it is stored root-relative.\n" +
 			"An existing <slot>.md is refused unless --replace (moves it to history/).",
 		Args: cobra.RangeArgs(2, 3),

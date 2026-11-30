@@ -10,6 +10,10 @@ import (
 	"github.com/Dwight-D/anthill-cli/internal/backlog"
 )
 
+// reviewListFields are the table columns of `backlog list --review` when
+// --fields is not given.
+var reviewListFields = []string{"id", "review-reason", "review-file", "title"}
+
 func itoa(n int) string { return strconv.Itoa(n) }
 
 func sortStrings(s []string) { sort.Strings(s) }
@@ -26,6 +30,7 @@ type listQuery struct {
 	filters   map[string][]string
 	ready     bool
 	active    bool
+	review    bool
 	untriaged bool
 	all       bool
 	search    string
@@ -56,6 +61,9 @@ func (q *listQuery) match(it *backlog.Item) bool {
 		return false
 	}
 	if q.active && !it.Active() {
+		return false
+	}
+	if q.review && !it.NeedsReview() {
 		return false
 	}
 	if q.untriaged && it.Status != backlog.StatusNew {
@@ -107,7 +115,8 @@ func (a *App) newBacklogList() *cobra.Command {
 		Short: "List items: filter, sort, and choose columns",
 		Long: "Filters are repeatable (OR within a key, AND across keys): --status --stage --dispatch --disposition\n" +
 			"--reporter --priority --workstream --change-type --risk --claimed-by --session, plus --search.\n" +
-			"Presets: --ready, --active (in-progress + validation), --untriaged (status new), --all (also\n" +
+			"Presets: --ready, --active (in-progress + validation), --review (waiting for a human: validation,\n" +
+			"blocked, research-review, spec-review, escalated; adds review-reason and review-file), --untriaged (status new), --all (also\n" +
 			"walk done/ and discarded/). Sort: rank (fast-tracked, priority, sweep-order, oldest) |\n" +
 			"priority | age | updated | id; --reverse; --limit n; --fields a,b,c.",
 		Args: cobra.NoArgs,
@@ -156,6 +165,7 @@ func (a *App) newBacklogList() *cobra.Command {
 			var filtered []*backlog.Item
 			for _, it := range items {
 				if q.match(it) {
+					store.FillReview(it)
 					filtered = append(filtered, it)
 				}
 			}
@@ -181,7 +191,11 @@ func (a *App) newBacklogList() *cobra.Command {
 				a.note("no items match")
 				return nil
 			}
-			a.printItemTable(filtered, q.fields...)
+			cols := q.fields
+			if len(cols) == 0 && q.review {
+				cols = reviewListFields
+			}
+			a.printItemTable(filtered, cols...)
 			return nil
 		},
 	}
@@ -190,6 +204,7 @@ func (a *App) newBacklogList() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&q.ready, "ready", false, "only ready items (agent-implementable unattended)")
 	cmd.Flags().BoolVar(&q.active, "active", false, "only in-progress and validation items")
+	cmd.Flags().BoolVar(&q.review, "review", false, "only items waiting for a human (validation, blocked, research-review, spec-review, escalated)")
 	cmd.Flags().BoolVar(&q.untriaged, "untriaged", false, "only new (untriaged) items")
 	cmd.Flags().BoolVar(&q.all, "all", false, "also list archived items (done/, discarded/)")
 	cmd.Flags().StringVar(&q.search, "search", "", "case-insensitive substring over title, summary, value")
