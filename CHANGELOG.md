@@ -2,7 +2,7 @@
 
 Release notes for the Anthill CLI. Newest first.
 
-## Unreleased
+## 0.5.0 — 2026-11-30
 
 ### Changed — embedded template at anthill-fw 75f5ca3
 
