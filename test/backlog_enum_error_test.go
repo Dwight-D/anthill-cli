@@ -48,5 +48,5 @@ func TestNewIllegalPriorityListsLegal(t *testing.T) {
 	root := mkTree(t)
 	r := runIn(t, root, "backlog", "new", "--title", "T", "--value", "v", "--priority", "urgent")
 	wantExit(t, r, 2)
-	wantContains(t, r.stderr, "high|normal|low", "new --priority stderr")
+	wantContains(t, r.stderr, "high|low|normal", "new --priority stderr")
 }
