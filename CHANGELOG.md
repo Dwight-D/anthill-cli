@@ -2,7 +2,7 @@
 
 Release notes for the Anthill CLI. Newest first.
 
-## Unreleased
+## 0.6.0 — 2026-11-30
 
 ### Added - review queue
 
