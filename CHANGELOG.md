@@ -4,6 +4,15 @@ Release notes for the Anthill CLI. Newest first.
 
 ## Unreleased
 
+### Changed — illegal enum values name the legal set (ANT-33)
+
+Exit-3 rejections from `backlog set`, `triage` and `new` now read
+`illegal disposition "build" (legal: auto, design, interactive, open)`: key,
+rejected value and the full sorted legal set. Applies to status, stage,
+dispatch, disposition, priority, reporter and risk; a workstream outside the
+configured set lists the configured workstreams. `backlog validate` enum
+violations carry the same legal set.
+
 ### Added — `backlog set --acceptance` / `--acceptance-file` (ANT-32)
 
 `anthill backlog set <id> --acceptance "<text>"` or `--acceptance-file <path|->`

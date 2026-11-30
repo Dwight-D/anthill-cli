@@ -579,7 +579,7 @@ func (s *Store) Move(it *Item, ws string) error {
 		return err
 	}
 	if !ok {
-		return invalid("workstream target %q is not an existing workstream directory", ws)
+		return s.illegalWorkstream(ws)
 	}
 	oldWs := it.Workstream
 	it.Workstream = ws

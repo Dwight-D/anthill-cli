@@ -315,7 +315,7 @@ var dispatchVerb = map[string]string{
 // reports whether the value changed; an unchanged value is a no-op.
 func (s *Store) SetDispatch(it *Item, value, by string) (bool, error) {
 	if !dispatches[value] {
-		return false, invalid("illegal dispatch %q", value)
+		return false, illegalEnum("dispatch", value)
 	}
 	if it.Terminal() {
 		return false, precondition("item %s is %s (archived); dispatch cannot change", it.ID, it.Status)

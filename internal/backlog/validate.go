@@ -36,7 +36,7 @@ func (s *Store) validateForPersist(it *Item) error {
 	}
 	for _, k := range []string{"status", "stage", "dispatch", "disposition", "priority", "reporter", "risk"} {
 		if v := it.Field(k); v != "" && !EnumValues(k)[v] {
-			return invalid("illegal %s %q", k, v)
+			return illegalEnum(k, v)
 		}
 	}
 	return nil
@@ -270,11 +270,11 @@ func (s *Store) validateFile(res *ValidateResult, data []byte, id, label string,
 
 	// enum legality.
 	if it.Status != "" && !statuses[it.Status] {
-		res.add(id, "enum", "illegal status %q", it.Status)
+		res.add(id, "enum", "illegal status %q (legal: %s)", it.Status, strings.Join(LegalValues("status"), ", "))
 	}
 	for _, k := range []string{"stage", "dispatch", "disposition", "priority", "reporter", "risk"} {
 		if v := it.Field(k); v != "" && !EnumValues(k)[v] {
-			res.add(id, "enum", "illegal %s %q", k, v)
+			res.add(id, "enum", "illegal %s %q (legal: %s)", k, v, strings.Join(LegalValues(k), ", "))
 		}
 	}
 	if len(declared) > 0 && it.ChangeType != "" && !declared[it.ChangeType] {
