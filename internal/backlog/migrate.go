@@ -72,7 +72,7 @@ var migrateKnownKeys = func() map[string]bool {
 // (ITEM_KEYS_SPEC.md §3.5): numbered in created-at order, renamed to
 // `NNNN-<slug>.md`, stamped with `former-id`, and the sessions ledger and
 // escalation records that name the old id are rewritten. `sequence`,
-// `schema: 4` and `key-prefix` are stamped into place. A tree whose `work/`
+// `schema: 5` and `key-prefix` are stamped into place. A tree whose `work/`
 // directory holds item files (a workstream named `work`) is refused before any
 // change, because `work/` is reserved for task-loop work directories. Schema 4
 // adds only the optional `stage` field, so no item file changes for it. Files without
@@ -128,6 +128,9 @@ func (s *Store) Migrate(opt MigrateOptions) (*MigrateResult, error) {
 		if err := s.migrateKeys(res, prefix, opt.DryRun); err != nil {
 			return nil, err
 		}
+	}
+	if err := s.migratePlanAttach(res, opt.DryRun); err != nil {
+		return nil, err
 	}
 	if err := s.countUnchanged(res); err != nil {
 		return nil, err
@@ -560,4 +563,67 @@ func gitFirstCommit(root, path string) string {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339)
+}
+
+// migratePlanAttach is the schema 4 → 5 pass: the pointer files
+// work/<KEY>/spec.attach and research.attach move into the item's `spec` and
+// `research` fields. Pointer files whose item does not exist, or that hold no
+// path, are left alone. The pass is idempotent.
+func (s *Store) migratePlanAttach(res *MigrateResult, dryRun bool) error {
+	entries, err := os.ReadDir(s.workRoot())
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(s.workRoot(), e.Name())
+		var slots []string
+		for _, slot := range []string{SlotSpec, SlotResearch} {
+			if _, err := os.Stat(filepath.Join(dir, slot+".attach")); err == nil {
+				slots = append(slots, slot)
+			}
+		}
+		if len(slots) == 0 {
+			continue
+		}
+		it, err := s.Find(e.Name())
+		if err != nil {
+			continue
+		}
+		var changes []string
+		for _, slot := range slots {
+			att := filepath.Join(dir, slot+".attach")
+			target, err := readAttachTarget(att)
+			if err != nil || target == "" {
+				continue
+			}
+			if slot == SlotSpec {
+				it.Spec = target
+			} else {
+				it.Research = target
+			}
+			changes = append(changes, slot+" attachment → "+slot+": "+target)
+			if !dryRun {
+				if err := os.Remove(att); err != nil {
+					return err
+				}
+			}
+		}
+		if len(changes) == 0 {
+			continue
+		}
+		if !dryRun {
+			it.appendLog("migrate schema 4 → 5", "anthill", "", "")
+			if err := s.persist(it); err != nil {
+				return err
+			}
+		}
+		res.Changed = append(res.Changed, MigrateChange{ID: it.ID, Path: it.Path, Changes: changes})
+	}
+	return nil
 }

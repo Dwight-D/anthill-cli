@@ -13,35 +13,38 @@ import (
 // itemView is the stable JSON shape of a backlog item: every frontmatter
 // field, the derived id/path/ready/active, and optionally the body.
 type itemView struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Summary     string `json:"summary,omitempty"`
-	Value       string `json:"value"`
-	Workstream  string `json:"workstream,omitempty"`
-	Status      string `json:"status"`
-	Stage       string `json:"stage,omitempty"`
-	Dispatch    string `json:"dispatch,omitempty"`
-	Disposition string `json:"disposition,omitempty"`
-	Priority    string `json:"priority,omitempty"`
-	Reporter    string `json:"reporter,omitempty"`
-	ChangeType  string `json:"change-type,omitempty"`
-	Risk        string `json:"risk,omitempty"`
-	Verify      string `json:"verify,omitempty"`
-	Source      string `json:"source,omitempty"`
-	Hint        string `json:"hint,omitempty"`
-	Note        string `json:"note,omitempty"`
-	CreatedAt   string `json:"created-at,omitempty"`
-	TriagedAt   string `json:"triaged-at,omitempty"`
-	ClaimedAt   string `json:"claimed-at,omitempty"`
-	ClaimedBy   string `json:"claimed-by,omitempty"`
-	Session     string `json:"session,omitempty"`
-	DeliveredAt string `json:"delivered-at,omitempty"`
-	ClosedAt    string `json:"closed-at,omitempty"`
-	FormerID    string `json:"former-id,omitempty"`
-	Path        string `json:"path"`
-	Ready       bool   `json:"ready"`
-	Active      bool   `json:"active"`
-	Body        string `json:"body,omitempty"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Summary     string   `json:"summary,omitempty"`
+	Value       string   `json:"value"`
+	Workstream  string   `json:"workstream,omitempty"`
+	Status      string   `json:"status"`
+	Stage       string   `json:"stage,omitempty"`
+	Dispatch    string   `json:"dispatch,omitempty"`
+	Disposition string   `json:"disposition,omitempty"`
+	Priority    string   `json:"priority,omitempty"`
+	Reporter    string   `json:"reporter,omitempty"`
+	ChangeType  string   `json:"change-type,omitempty"`
+	Risk        string   `json:"risk,omitempty"`
+	Verify      string   `json:"verify,omitempty"`
+	Research    string   `json:"research,omitempty"`
+	Spec        string   `json:"spec,omitempty"`
+	Test        []string `json:"test,omitempty"`
+	Source      string   `json:"source,omitempty"`
+	Hint        string   `json:"hint,omitempty"`
+	Note        string   `json:"note,omitempty"`
+	CreatedAt   string   `json:"created-at,omitempty"`
+	TriagedAt   string   `json:"triaged-at,omitempty"`
+	ClaimedAt   string   `json:"claimed-at,omitempty"`
+	ClaimedBy   string   `json:"claimed-by,omitempty"`
+	Session     string   `json:"session,omitempty"`
+	DeliveredAt string   `json:"delivered-at,omitempty"`
+	ClosedAt    string   `json:"closed-at,omitempty"`
+	FormerID    string   `json:"former-id,omitempty"`
+	Path        string   `json:"path"`
+	Ready       bool     `json:"ready"`
+	Active      bool     `json:"active"`
+	Body        string   `json:"body,omitempty"`
 }
 
 func viewItem(it *backlog.Item, withBody bool) itemView {
@@ -60,6 +63,9 @@ func viewItem(it *backlog.Item, withBody bool) itemView {
 		ChangeType:  it.ChangeType,
 		Risk:        it.Risk,
 		Verify:      it.Verify,
+		Research:    it.Research,
+		Spec:        it.Spec,
+		Test:        it.Test,
 		Source:      it.Source,
 		Hint:        it.Hint,
 		Note:        it.Note,

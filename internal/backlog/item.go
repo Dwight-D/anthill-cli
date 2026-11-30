@@ -26,17 +26,22 @@ type Item struct {
 	ChangeType  string `yaml:"change-type,omitempty"`
 	Risk        string `yaml:"risk,omitempty"`
 	Verify      string `yaml:"verify,omitempty"`
-	Source      string `yaml:"source,omitempty"`
-	Hint        string `yaml:"hint,omitempty"`
-	Note        string `yaml:"note,omitempty"`
-	CreatedAt   string `yaml:"created-at,omitempty"`
-	TriagedAt   string `yaml:"triaged-at,omitempty"`
-	ClaimedAt   string `yaml:"claimed-at,omitempty"`
-	ClaimedBy   string `yaml:"claimed-by,omitempty"`
-	Session     string `yaml:"session,omitempty"`
-	DeliveredAt string `yaml:"delivered-at,omitempty"`
-	ClosedAt    string `yaml:"closed-at,omitempty"`
-	FormerID    string `yaml:"former-id,omitempty"` // pre-key slug id, written only by migrate
+	// Plan fields (BACKLOG_V2_SPEC.md §1.1): research and spec hold a keyword
+	// or a root-relative path; test lists test modes. Empty means undecided.
+	Research    string   `yaml:"research,omitempty"`
+	Spec        string   `yaml:"spec,omitempty"`
+	Test        []string `yaml:"test,omitempty,flow"`
+	Source      string   `yaml:"source,omitempty"`
+	Hint        string   `yaml:"hint,omitempty"`
+	Note        string   `yaml:"note,omitempty"`
+	CreatedAt   string   `yaml:"created-at,omitempty"`
+	TriagedAt   string   `yaml:"triaged-at,omitempty"`
+	ClaimedAt   string   `yaml:"claimed-at,omitempty"`
+	ClaimedBy   string   `yaml:"claimed-by,omitempty"`
+	Session     string   `yaml:"session,omitempty"`
+	DeliveredAt string   `yaml:"delivered-at,omitempty"`
+	ClosedAt    string   `yaml:"closed-at,omitempty"`
+	FormerID    string   `yaml:"former-id,omitempty"` // pre-key slug id, written only by migrate
 
 	// Derived, never serialised into frontmatter. ID is the canonical key
 	// (`ANT-74`); Number is its numeric part (0 for an item whose filename is
