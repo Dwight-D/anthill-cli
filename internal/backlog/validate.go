@@ -288,6 +288,12 @@ func (s *Store) validateFile(res *ValidateResult, data []byte, id, label string,
 			Message: fmt.Sprintf("stage %s is set while status is %s (want in-progress, blocked or validation)", it.Stage, orDash(it.Status))})
 	}
 
+	// description-missing: an untriaged item with nothing under ## Description.
+	if it.Status == StatusNew && strings.TrimSpace(it.Sections()["Description"]) == "" {
+		res.Warnings = append(res.Warnings, Violation{ID: id, Rule: "description-missing",
+			Message: "no text under ## Description (what was observed, where, how to trigger it)"})
+	}
+
 	// required, by stage.
 	for _, k := range requiredMissing(&it, kind) {
 		res.add(id, "required", "missing %s for status %s", k, orDash(it.Status))

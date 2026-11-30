@@ -76,8 +76,8 @@ and the workstream's evidence rules — **evidence, not assertions**. Re-run
 
 - **verified** → `anthill backlog close <key> --done "<one line>"` (archives
   to `done/`, CHANGELOG line). File any follow-ups the worker proposed as new
-  intake items (`submit`, `--reporter worker`). Codify learnings to their
-  durable homes.
+  intake items (`submit`, with `--reporter worker`: the worker reported
+  it, the controller typed it). Codify learnings to their durable homes.
 - **evidence missing or failing** →
   `anthill backlog close <key> --reject "<what is missing>"` (back to
   `in-progress`, same claim) and send the worker back once; a second

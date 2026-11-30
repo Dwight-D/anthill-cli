@@ -10,6 +10,7 @@ import (
 
 	"github.com/Dwight-D/anthill-cli/internal/backlog"
 	"github.com/Dwight-D/anthill-cli/internal/escalation"
+	"github.com/Dwight-D/anthill-cli/internal/session"
 )
 
 // App holds global flags and the output streams shared by every command.
@@ -24,7 +25,16 @@ type App struct {
 }
 
 func newApp(out, errw io.Writer) *App {
-	return &App{out: out, err: errw}
+	a := &App{out: out, err: errw}
+	// Reporter resolution (§4) reads a session's role mark from the ledger.
+	backlog.MarkedRole = func(sid string) string {
+		root, err := a.resolveRoot()
+		if err != nil {
+			return ""
+		}
+		return session.NewStore(root).Role(sid)
+	}
+	return a
 }
 
 // resolveRoot returns the directory containing .anthill: the --root flag, then

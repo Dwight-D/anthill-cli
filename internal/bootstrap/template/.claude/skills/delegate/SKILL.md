@@ -206,7 +206,13 @@ relaunch. This holds for every outcome, `blocked` included.
 ### Follow-ups
 
 On any outcome, file each entry of the run's `followups` with
-`anthill backlog new` (title and value).
+`anthill backlog new --reporter worker` (title, value and description; the
+run's role reported it, the controller typed it). A follow-up arrives as
+one line; write its description from the run before filing: the item key and
+stage it came from, what the role observed (quote the report, evidence or
+slot file that shows it), and where. A follow-up the run's files cannot
+explain is filed with that stated in the description, never padded with
+guesses.
 
 ### Escalate gates
 

@@ -235,18 +235,50 @@ a hard violation.
 
 ## 4. `reporter` — who filed it
 
-`user`, `supervisor`, or `worker`. Precedence on `new`:
+`user`, `supervisor`, or `worker`. The CLI resolves it; a submitter passes
+nothing. Precedence on `new`:
 
-1. `--reporter <value>` flag (the skills always pass it: `submit` passes what
-   the tier it runs in dictates; a supervisor session passes `supervisor`;
-   a worker brief passes `worker`).
-2. `ANTHILL_REPORTER` environment variable (set by launchers such as
+1. `--reporter <value>` flag — an explicit override.
+2. `ANTHILL_TIER=subagent` → `worker`.
+3. `ANTHILL_REPORTER` environment variable (set by launchers such as
    `tools/supervise.*`).
-3. Inference: `CLAUDECODE` set in the environment → `worker`; otherwise
+4. `ANTHILL_TIER=main` → the role the session marked for itself (below),
+   else `user`.
+5. Inference: `CLAUDECODE` set in the environment → `worker`; otherwise
    `user`.
 
-An interactive session filing an item at the user's request passes
-`--reporter user`: the user filed it, the agent typed it.
+`ANTHILL_TIER` names which part of a harness session ran a command: `main`
+(the session's main loop) or `subagent` (a subagent or in-process teammate).
+A session's main loop and its subagents share one environment, so the tier is
+never ambient: a harness hook that observed the tool call sets it on the CLI
+commands the hook itself runs (§8.2). Step 2 precedes step 3 because a
+launcher's `ANTHILL_REPORTER` is inherited by the session's subagents.
+
+**Role mark.** A harness session marks its own role once:
+`anthill session role supervisor` (the `supervisor` skill does this on
+entry, from the main loop). A subagent never marks: it shares its parent's
+session id, so its mark would relabel the parent. A worker launched as its
+own process gets `ANTHILL_REPORTER=worker` from its launcher. The mark is the file `.anthill/sessions/roles/<session-id>` (untracked), keyed by
+`--session`, else `CLAUDE_CODE_SESSION_ID`. `anthill session role --clear`
+removes it; `anthill session role` with no argument prints the reporter a
+filing would record from the current environment. The mark applies only
+with `ANTHILL_TIER=main`: without a tier the CLI cannot tell the marked
+session's main loop from its subagents.
+
+**Re-resolution.** `anthill backlog reporter <id> [--reporter <value>]`
+resolves the reporter again by the precedence above and records it on an
+item still `new` (exit 6 otherwise), appending a `reporter: <old> → <new>`
+Log line when it changes. The harness hook runs it after each `backlog new`
+that carried no `--reporter`, with `ANTHILL_TIER` set, so the item ends up
+with the tier's reporter although `new` itself ran without one.
+
+Without a harness hook, an item filed inside a Claude Code session records
+`worker` unless the flag or `ANTHILL_REPORTER` says otherwise.
+
+A filing is an **agent filing** when `CLAUDECODE` is set in the environment
+(the command runs inside a Claude Code session, whatever reporter it passes)
+or the resolved reporter is `supervisor` or `worker`. An agent filing must
+carry a description (§6.1).
 
 ---
 
@@ -323,9 +355,20 @@ Every verb: `--json` structured output, exit codes 0 ok · 1 internal ·
 ### 6.1 Intake
 
 ```
-anthill backlog new --title "…" --value "…" [--summary "…"] [--description "…"|--description-file f]
+anthill backlog new --title "…" --value "…" --description "…"|--description-file <path|-> [--summary "…"]
                     [--source "…"] [--hint <ws>] [--reporter user|supervisor|worker] [--priority …]
 ```
+The description is the text under `## Description`: what the submitter
+observed, written for a reader with no access to the submitter's session —
+what they were doing, what happened (the exact command, error text or
+output), what they expected, and where (files, item keys, how to trigger it
+again); for an idea, the situation that prompted it and what it would change.
+`--description-file -` reads it from stdin. An agent filing (§4) without a
+non-blank description exits 2 with a message listing those points; a human
+filing may omit it. `validate` reports an untriaged item with an empty
+`## Description` as the warning `description-missing`.
+
+
 Allocates the next key (`ANT-74`, [`ITEM_KEYS_SPEC.md`](ITEM_KEYS_SPEC.md)
 §2.2) and creates `intake/NNNN-<slug>.md` with `status: new`,
 `dispatch: proposed`, `created-at`, the body skeleton, and the reporter per
@@ -457,6 +500,8 @@ anthill backlog migrate [--dry-run] [--key-prefix XXX]   v1 → v2 (§9) then v2
 anthill backlog renumber <id> [--to N]   move an item to another key number (ITEM_KEYS_SPEC.md §3.3)
 anthill backlog prune [--older-than d] [--dry-run]   purge discarded/ (manual, never automatic)
 anthill session link|touch|list|prune    §5
+anthill session role [role] [--clear]    mark or print the session's role (§4)
+anthill backlog reporter <id>            re-resolve an untriaged item's reporter (§4)
 ```
 
 `validate` and `doctor` apply the key rules of
@@ -466,7 +511,8 @@ directory), `former-id-unique`. Task-loop rules: the warning `stage-coherence` (
 that is not `in-progress`, `blocked` or `validation`), `slot-conflict` (a slot
 with both `.md` and `.attach`), `attach-target` (an `.attach` whose target is
 missing) and the warning `work-orphan` (a `work/<dir>` that resolves to no
-item). The `work/` directory is never a workstream and never reported as a
+item). Intake rule: the warning `description-missing` (a `new` item with no
+text under `## Description`). The `work/` directory is never a workstream and never reported as a
 stray file. A tree whose `workstreams.md` is not stamped `schema: 4` while it
 holds items is refused (exit 6) until migrated; a tree stamped with a schema
 newer than the CLI's is refused by every verb, `migrate` included (exit 6,
@@ -540,9 +586,14 @@ classic hooks. Two mechanisms, which can coexist in its `hooks/hooks.json`:
   `transcript_path`, `cwd`, `tool_input.command`, `tool_response.stdout`.
   The script parses the verb and id from the command and runs
   `anthill session link --session … --transcript … --cwd … --item … --verb …`.
-  The payload also carries `agent_id` when a subagent made the call
-  (verified 2026-11-17 in the plugin typings), so the script passes `--agent`
-  and `--role worker` in that case.
+  The payload also carries `agent_id` when a subagent or in-process
+  teammate made the call, so the script passes `--agent` in that case. It
+  runs every CLI command with `ANTHILL_TIER` set (`subagent` with an
+  `agent_id`, else `main`) and `CLAUDE_CODE_SESSION_ID` set to the payload's
+  session, and passes no `--role`: the CLI resolves it (§4). After a
+  `backlog new` without `--reporter` it runs `anthill backlog reporter <key>`
+  for each key the command printed. `CLAUDE_CODE_CHILD_SESSION` is set in
+  every hook command and says nothing about the tier.
 - **Mod `tool.call` handler** in `register.tsx`: sees `e.agentId` (set for
   subagents, undefined for the main session) and the same tool args, so it
   can key the ledger on `(session_id, agent_id)`, and it can render a

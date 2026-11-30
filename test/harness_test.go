@@ -75,7 +75,7 @@ type result struct {
 // identityEnv are the environment variables the CLI reads for reporter,
 // claimant, and session identity. run scrubs them from the inherited
 // environment so every test is hermetic; runEnv sets them explicitly.
-var identityEnv = []string{"ANTHILL_ACTOR", "ANTHILL_REPORTER", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE", "ANTHILL_ROOT"}
+var identityEnv = []string{"ANTHILL_ACTOR", "ANTHILL_REPORTER", "ANTHILL_TIER", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE", "ANTHILL_ROOT"}
 
 // hermeticEnv returns os.Environ() minus identityEnv, plus extra (KEY=VALUE).
 func hermeticEnv(extra ...string) []string {

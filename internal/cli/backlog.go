@@ -19,6 +19,7 @@ func (a *App) newBacklogCommand() *cobra.Command {
 	}
 	cmd.AddCommand(
 		a.newBacklogNew(),
+		a.newBacklogReporter(),
 		a.newBacklogList(),
 		a.newBacklogShow(),
 		a.newBacklogSet(),
@@ -86,12 +87,57 @@ func enumList(key string) string {
 	return strings.Join(vals, "|")
 }
 
+// descriptionGuide states what an item description holds. It is shown in the
+// help of `backlog new` and in the error an agent gets for filing without one.
+const descriptionGuide = "Write the description for a reader with no access to your session:\n" +
+	"  - what you were doing (the task, item key or command)\n" +
+	"  - what happened: the exact command, error text or output\n" +
+	"  - what you expected instead\n" +
+	"  - where: files, item keys, and how to trigger it again\n" +
+	"For an idea rather than a defect: the situation that prompted it and what it would change."
+
+// newBacklogReporter builds `backlog reporter`: re-resolve who filed an
+// untriaged item (§4). A harness hook calls it after `new` with ANTHILL_TIER
+// set, because the tier of a tool call is not in the command's environment.
+func (a *App) newBacklogReporter() *cobra.Command {
+	var reporter string
+	cmd := &cobra.Command{
+		Use:   "reporter <id> [--reporter user|supervisor|worker]",
+		Short: "Re-resolve the reporter of an untriaged item from the flag or the environment",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := checkEnumFlag("reporter", reporter); err != nil {
+				return err
+			}
+			store, it, err := a.findItem(args[0])
+			if err != nil {
+				return err
+			}
+			was := it.Reporter
+			changed, err := store.SetReporter(it, backlog.ResolveReporter(reporter))
+			if err != nil {
+				return wrapStoreErr(err)
+			}
+			if !changed {
+				return a.emitTransition(it, "%s reporter %s (unchanged)", it.ID, it.Reporter)
+			}
+			return a.emitTransition(it, "%s reporter %s → %s", it.ID, was, it.Reporter)
+		},
+	}
+	cmd.Flags().StringVar(&reporter, "reporter", "", "user|supervisor|worker (default: resolved from the environment)")
+	return cmd
+}
+
 func (a *App) newBacklogNew() *cobra.Command {
 	var title, value, summary, description, descFile, source, hint, priority, reporter string
 	cmd := &cobra.Command{
 		Use:   "new",
-		Short: "Submit an intake item (title + value are the whole required ask)",
-		Args:  cobra.NoArgs,
+		Short: "Submit an intake item (title, value and a description of what was observed)",
+		Long: "Submit an intake item. --title and --value are required. A description\n" +
+			"(--description, or --description-file <path|-> where '-' reads stdin) is\n" +
+			"required when an agent files the item: inside a Claude Code session, or with\n" +
+			"reporter supervisor or worker.\n\n" + descriptionGuide,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// --backlog is a hidden alias for --hint.
 			if hint == "" {
@@ -109,11 +155,21 @@ func (a *App) newBacklogNew() *cobra.Command {
 				return usageErr("--description and --description-file are mutually exclusive")
 			}
 			if descFile != "" {
-				data, err := os.ReadFile(descFile)
+				var data []byte
+				var err error
+				if descFile == "-" {
+					data, err = io.ReadAll(cmd.InOrStdin())
+				} else {
+					data, err = os.ReadFile(descFile)
+				}
 				if err != nil {
 					return usageErr("read --description-file: " + err.Error())
 				}
 				description = string(data)
+			}
+			if strings.TrimSpace(description) == "" && backlog.AgentFiling(reporter) {
+				return usageErr("a description is required when an agent files an item: pass --description \"…\" " +
+					"or --description-file <path|-> ('-' reads stdin).\n" + descriptionGuide)
 			}
 			store, err := a.backlogStore()
 			if err != nil {
@@ -132,13 +188,13 @@ func (a *App) newBacklogNew() *cobra.Command {
 	cmd.Flags().StringVar(&title, "title", "", "item title (required)")
 	cmd.Flags().StringVar(&value, "value", "", "the pain removed / potential unlocked (required)")
 	cmd.Flags().StringVar(&summary, "summary", "", "one or two sentences: what the change is")
-	cmd.Flags().StringVar(&description, "description", "", "full description, written under ## Description")
-	cmd.Flags().StringVar(&descFile, "description-file", "", "read the description from a file")
+	cmd.Flags().StringVar(&description, "description", "", "what was observed, written under ## Description (required for agents)")
+	cmd.Flags().StringVar(&descFile, "description-file", "", "read the description from a file ('-' reads stdin)")
 	cmd.Flags().StringVar(&source, "source", "", "where it came up")
 	cmd.Flags().StringVar(&hint, "hint", "", "non-binding submitter workstream hint")
 	cmd.Flags().String("backlog", "", "hidden alias for --hint")
 	cmd.Flags().StringVar(&priority, "priority", "", "high|normal|low (default normal)")
-	cmd.Flags().StringVar(&reporter, "reporter", "", "user|supervisor|worker (default: $ANTHILL_REPORTER, else inferred)")
+	cmd.Flags().StringVar(&reporter, "reporter", "", "user|supervisor|worker (default: resolved from the environment and the session's role mark)")
 	_ = cmd.Flags().MarkHidden("backlog")
 	_ = cmd.MarkFlagRequired("title")
 	_ = cmd.MarkFlagRequired("value")

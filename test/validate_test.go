@@ -324,3 +324,20 @@ func TestValidateWorkDirectory(t *testing.T) {
 		t.Fatalf("archived item dir reported as orphan: %s", r.stdout)
 	}
 }
+
+// TestValidateDescriptionMissingWarns covers the warning description-missing:
+// an untriaged item with nothing under ## Description warns (exit 0) and
+// fails under --strict; one with text, and a triaged one without, are silent.
+func TestValidateDescriptionMissingWarns(t *testing.T) {
+	root := mkTree(t)
+	writeItem(t, root, "intake", 1, "bare", newFields("Bare"), "## Description\n\n## Acceptance\n")
+	writeItem(t, root, "intake", 2, "told", newFields("Told"), "## Description\nran X, got Y\n\n## Acceptance\n")
+	writeItem(t, root, "cli", 3, "triaged", readyFields("Triaged", "cli"), "")
+	r := runIn(t, root, "backlog", "validate")
+	wantExit(t, r, 0)
+	wantContains(t, r.stdout, "warn: "+key(1)+": description-missing: ", "validate warning")
+	if strings.Contains(r.stdout, key(2)+": description-missing") || strings.Contains(r.stdout, key(3)+": description-missing") {
+		t.Fatalf("description-missing reported for a described or triaged item: %s", r.stdout)
+	}
+	wantExit(t, runIn(t, root, "backlog", "validate", "--strict"), 3)
+}

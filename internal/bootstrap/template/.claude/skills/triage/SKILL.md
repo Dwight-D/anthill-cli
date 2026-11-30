@@ -48,9 +48,16 @@ finish and `verify` is a real headless test. When in doubt, `design`.
    Never-auto change types never take `disposition: auto`, regardless of
    value or safety.
 4. **Write the body** (plain markdown edits of the item file):
-   - `## Description` — expand the submitter's words into the self-contained
-     brief a cold worker implements from: context, what to change,
-     constraints, pointers.
+   - `## Description` — build the submitter's report out into the
+     self-contained brief a cold worker implements from: context, what to
+     change, constraints, pointers. Keep the submitter's observation (what
+     happened, exact output, where) intact; add to it, never replace it. An
+     item whose report is missing or too thin to act on (`validate` warns
+     `description-missing`) is completed only from sources you can cite —
+     the items, evidence, logs or code it names. When those do not explain
+     it, record what is missing in `## Triage` and set `disposition: open`,
+     or ask the reporter when one is reachable; never fill the gap with a
+     guess.
    - `## Acceptance` — what "done" looks like, expanding `verify`; the
      evidence a controller will check.
    - `## Triage` — why this workstream, disposition, and priority; the value

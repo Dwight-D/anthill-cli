@@ -29,6 +29,7 @@ func newTestStore(t *testing.T) *Store {
 	t.Setenv(EnvSession, "")
 	t.Setenv(EnvReporter, "")
 	t.Setenv(EnvClaude, "")
+	t.Setenv(EnvTier, "")
 	return NewStore(root)
 }
 

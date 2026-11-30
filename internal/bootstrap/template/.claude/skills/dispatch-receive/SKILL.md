@@ -53,6 +53,8 @@ the item you hold.
   counts — the artifacts themselves or their paths); for `delivered`, the
   same evidence you passed to `deliver`.
 - Small decisions you took within your authority.
-- Proposed follow-ups (title + one-line value each), if any.
+- Proposed follow-ups, if any: for each a title, a one-line value, and what
+  you observed (what you were doing, the exact output, where), so the
+  controller can file it without your session.
 - For `blocked`: exactly what's blocking. For `escalate`: the question,
   context, options and recommendation as described above.

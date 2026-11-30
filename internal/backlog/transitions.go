@@ -328,6 +328,25 @@ func (s *Store) SetDispatch(it *Item, value, by string) (bool, error) {
 	return true, s.Save(it)
 }
 
+// SetReporter records who filed an untriaged item, for a harness hook that
+// learns the filing tier after `new` ran (§4). It reports whether the value
+// changed; an unchanged value is a no-op.
+func (s *Store) SetReporter(it *Item, reporter string) (bool, error) {
+	if !reporters[reporter] {
+		return false, illegalEnum("reporter", reporter)
+	}
+	if it.Status != StatusNew {
+		return false, precondition("item %s is %s; the reporter is fixed once an item leaves intake", it.ID, it.Status)
+	}
+	if it.Reporter == reporter {
+		return false, nil
+	}
+	detail := orDash(it.Reporter) + " → " + reporter
+	it.Reporter = reporter
+	it.appendLog("reporter", "", "", detail)
+	return true, s.Save(it)
+}
+
 // Approve sets dispatch to approved (the TUI's approve action).
 func (s *Store) Approve(it *Item) error {
 	_, err := s.SetDispatch(it, DispatchApproved, "")

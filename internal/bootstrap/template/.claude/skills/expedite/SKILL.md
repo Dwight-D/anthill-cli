@@ -33,7 +33,9 @@ item keys (`ANT-74`) being approved.
 ## Procedure
 
 1. **Resolve or create each item.** New items go through intake:
-   `anthill backlog new --title "…" --value "…" --summary "…" --reporter user`.
+   `anthill backlog new --title "…" --value "…" --summary "…" --description "…" --reporter user`
+   (the description carries the user's decision and its context, or points
+   at the reference doc).
    Confirm one item per decision; ask when a decision maps to several or
    none.
 2. **Triage with full rigor** each item still `status: new` — expedite

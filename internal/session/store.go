@@ -401,3 +401,56 @@ func (s *Store) save(rec *Record) error {
 	}
 	return nil
 }
+
+// rolesDir holds one file per harness session that marked its own role.
+func (s *Store) rolesDir() string { return filepath.Join(s.Dir(), "roles") }
+
+// Role returns the role a session marked for itself, or "" when it marked
+// none (or the mark is unreadable or not a role).
+func (s *Store) Role(session string) string {
+	if CheckID("session", session) != nil {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(s.rolesDir(), session))
+	if err != nil {
+		return ""
+	}
+	role := strings.TrimSpace(string(data))
+	if !Roles[role] {
+		return ""
+	}
+	return role
+}
+
+// SetRole marks a session's role. The marks directory is untracked: the
+// first write drops a .gitignore ignoring everything in it.
+func (s *Store) SetRole(session, role string) error {
+	if err := CheckID("session", session); err != nil {
+		return err
+	}
+	if !Roles[role] {
+		return invalid("role %q must be one of supervisor|user|worker", role)
+	}
+	if err := os.MkdirAll(s.rolesDir(), 0o755); err != nil {
+		return err
+	}
+	ignore := filepath.Join(s.rolesDir(), ".gitignore")
+	if _, err := os.Stat(ignore); errors.Is(err, os.ErrNotExist) {
+		if err := os.WriteFile(ignore, []byte("*\n"), 0o644); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(filepath.Join(s.rolesDir(), session), []byte(role+"\n"), 0o644)
+}
+
+// ClearRole removes a session's role mark; a missing mark is not an error.
+func (s *Store) ClearRole(session string) error {
+	if err := CheckID("session", session); err != nil {
+		return err
+	}
+	err := os.Remove(filepath.Join(s.rolesDir(), session))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}

@@ -46,9 +46,13 @@ project's real skills/commands.>
 ## Backlog intake
 
 <Your intake command — by default
-`anthill backlog new --title "…" --value "…" --reporter supervisor`
-(workers pass `--reporter worker`), per `.anthill/backlog/bindings.md`. A
-title + value is the whole ask.>
+`anthill backlog new --title "…" --value "…" --description "…"`, per
+`.anthill/backlog/bindings.md`. The CLI records the reporter (`supervisor`
+for this session once it ran `anthill session role supervisor`, `worker` for
+its subagents). The
+description states what was observed — what the agent was doing, what
+happened, what it expected, where — for a reader who never saw the session;
+the CLI refuses an agent's filing without one.>
 Expedite (`fast-track`) and `approve` run only on the user's explicit
 instruction — never self-initiated.
 

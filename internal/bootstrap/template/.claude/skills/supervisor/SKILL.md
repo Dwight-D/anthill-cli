@@ -114,6 +114,10 @@ project-specific bindings live in `.anthill/supervisor/`.
    harness task board from it, delete the file, commit the deletion, and
    resume that mission. The live board is the single source of truth
    during a session; the file exists only between sessions.
+4. Mark the session: run `anthill session role supervisor` yourself, in
+   this session's main loop — never hand it to a worker. The CLI then
+   records `supervisor` as the reporter of what this session files and
+   `worker` for what its subagents file.
 
 ## Core stance
 
@@ -143,7 +147,7 @@ for orchestration of tasks within the session, not to preserve intent.
    of done). Each task names its backlog item — the key it implements
    (`ANT-74`), or `none` with a one-line reason — and the board row
    carries that key.
-   File new task (`submit`, `--reporter supervisor`) according to task tracking as needed.
+   File new task (`submit`) according to task tracking as needed.
 2. Spawn named background agents. Briefs follow
    `.anthill/supervisor/brief-template.md`; the first line invokes the
    autonomy-contract skill, never restated inline. A brief with an item
@@ -354,7 +358,7 @@ ask the user for confirmation before wiping.
 ## Improvement duty
 
 Steering reveals a tooling or process gap → file a backlog item
-immediately (`submit`, `--reporter supervisor`). Flagging is always-on.
+immediately (`submit`). Flagging is always-on.
 If a bug is found and the cause is straight-forward, fix it.
 
 ## Wrap-up

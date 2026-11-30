@@ -2,6 +2,52 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+### Changed — embedded template at anthill-fw 75f5ca3
+
+Intake asks for a title, a value and a description of what was observed
+(`submit`, the backlog README and bindings, `CLAUDE.template.md`); `triage`
+keeps the submitter's observation and marks an unexplained item `open`;
+`delegate`, `dispatch`, `dispatch-receive` and `expedite` carry a description
+for the items they file. The skills pass no `--reporter` on `new`; `supervisor`
+marks its session with `anthill session role supervisor`.
+
+### Changed — agents must describe what they file
+
+`backlog new` exits 2 when an agent files an item without a description. A
+filing is an agent filing when `CLAUDECODE` is set (the command runs inside a
+Claude Code session, whatever `--reporter` it passes) or the resolved reporter
+is `supervisor` or `worker`. The error and `backlog new --help` list what the
+description holds: what the submitter was doing, what happened (exact command,
+error text or output), what was expected, and where. A human filing from a
+plain terminal may still omit it.
+
+### Added — `--description-file -` reads stdin
+
+`backlog new --description-file -` takes a multi-line description from stdin.
+
+### Added — `validate` warning `description-missing`
+
+`validate` and `doctor` warn on a `new` item with no text under
+`## Description`; `validate --strict` fails on it.
+
+### Added — the reporter is resolved from the session tier
+
+`ANTHILL_TIER=main|subagent` names which part of a harness session ran a
+command; a harness hook sets it (the anthill-claude plugin does). Reporter
+precedence: `--reporter`, `ANTHILL_TIER=subagent` → `worker`,
+`ANTHILL_REPORTER`, `ANTHILL_TIER=main` → the session's role mark else
+`user`, then `CLAUDECODE` → `worker`, else `user`.
+
+- `anthill session role supervisor|worker|user` marks the calling session's
+  role (`--clear` removes it; no argument prints the reporter a filing would
+  record).
+- `anthill backlog reporter <id>` re-resolves the reporter of an item still
+  `new` and logs the change; the hook runs it after `backlog new`.
+- `anthill session link` without `--role` resolves the role the same way when
+  `ANTHILL_TIER` is set.
+
 ## 0.4.0 — 2026-11-30
 
 ### Changed — embedded template at anthill-fw a5a108d

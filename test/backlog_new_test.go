@@ -139,3 +139,126 @@ func TestNewStampsEmptyTree(t *testing.T) {
 	wantContains(t, ws, "schema: 4", "schema stamped")
 	wantContains(t, ws, "key-prefix: "+strings.TrimSuffix(id, "-1"), "prefix stamped")
 }
+
+// TestNewDescriptionRequiredForAgents covers §6.1: a filing from an agent
+// (a Claude Code session, or reporter supervisor/worker) without a description
+// exits 2 and names what the description holds; a human filing stays optional.
+func TestNewDescriptionRequiredForAgents(t *testing.T) {
+	root := mkTree(t)
+	base := []string{"backlog", "new", "--title", "Agent item", "--value", "v"}
+	with := func(extra ...string) []string { return append(append([]string{}, base...), extra...) }
+
+	for _, tc := range []struct {
+		name string
+		env  []string
+		args []string
+	}{
+		{"claude session", []string{"CLAUDECODE=1"}, base},
+		{"claude session filing as user", []string{"CLAUDECODE=1"}, with("--reporter", "user")},
+		{"reporter flag worker", nil, with("--reporter", "worker")},
+		{"reporter env supervisor", []string{"ANTHILL_REPORTER=supervisor"}, base},
+		{"blank description", []string{"CLAUDECODE=1"}, with("--description", "  ")},
+	} {
+		r := runEnv(t, root, tc.env, tc.args...)
+		if r.exit != 2 {
+			t.Fatalf("%s: exit = %d, want 2\nstderr: %s", tc.name, r.exit, r.stderr)
+		}
+		wantContains(t, r.stderr, "a description is required", tc.name)
+		wantContains(t, r.stderr, "what happened", tc.name)
+	}
+
+	// A human terminal (no agent markers) files without one.
+	wantExit(t, runIn(t, root, base...), 0)
+	// An agent filing with a description succeeds.
+	wantExit(t, runEnv(t, root, []string{"CLAUDECODE=1"}, with("--description", "ran X, got Y")...), 0)
+}
+
+// TestNewDescriptionStdin covers --description-file - reading stdin.
+func TestNewDescriptionStdin(t *testing.T) {
+	root := mkTree(t)
+	r := runInStdin(t, root, "line one\nline two\n", "backlog", "new", "--title", "Piped", "--value", "v", "--description-file", "-")
+	wantExit(t, r, 0)
+	wantContains(t, readAll(t, itemPath(root, "intake", 1, "piped")), "## Description\nline one\nline two", "stdin description")
+}
+
+// TestNewHelpNamesDescription covers the help stating what a description holds.
+func TestNewHelpNamesDescription(t *testing.T) {
+	r := runIn(t, mkTree(t), "backlog", "new", "--help")
+	wantExit(t, r, 0)
+	wantContains(t, r.stdout+r.stderr, "what happened", "new --help")
+}
+
+// TestReporterTier covers §4 with ANTHILL_TIER, the tier a harness hook
+// reports: subagent → worker (even over ANTHILL_REPORTER); main → the
+// session's role mark, else user; the flag wins over all of it; a mark
+// without a tier does not apply.
+func TestReporterTier(t *testing.T) {
+	root := mkTree(t)
+	sid := "CLAUDE_CODE_SESSION_ID=sess-sup-1"
+	wantExit(t, runEnv(t, root, []string{sid}, "session", "role", "supervisor"), 0)
+
+	for _, tc := range []struct {
+		name string
+		env  []string
+		flag string
+		want string
+	}{
+		{"subagent", []string{"CLAUDECODE=1", "ANTHILL_TIER=subagent", sid}, "", "worker"},
+		{"subagent over env", []string{"ANTHILL_TIER=subagent", "ANTHILL_REPORTER=supervisor"}, "", "worker"},
+		{"main marked", []string{"CLAUDECODE=1", "ANTHILL_TIER=main", sid}, "", "supervisor"},
+		{"main unmarked", []string{"CLAUDECODE=1", "ANTHILL_TIER=main", "CLAUDE_CODE_SESSION_ID=sess-other"}, "", "user"},
+		{"main env reporter", []string{"ANTHILL_TIER=main", "ANTHILL_REPORTER=worker", sid}, "", "worker"},
+		{"flag wins", []string{"ANTHILL_TIER=subagent"}, "user", "user"},
+		{"mark without tier", []string{"CLAUDECODE=1", sid}, "", "worker"},
+	} {
+		args := []string{"--json", "backlog", "new", "--title", tc.name, "--value", "v", "--description", "d"}
+		if tc.flag != "" {
+			args = append(args, "--reporter", tc.flag)
+		}
+		r := runEnv(t, root, tc.env, args...)
+		wantExit(t, r, 0)
+		if got := jsonObj(t, r.stdout)["reporter"]; got != tc.want {
+			t.Fatalf("%s: reporter = %v, want %s", tc.name, got, tc.want)
+		}
+	}
+
+	// session role with no argument prints the resolved reporter; --clear removes the mark.
+	r := runEnv(t, root, []string{"ANTHILL_TIER=main", sid}, "session", "role")
+	wantExit(t, r, 0)
+	if strings.TrimSpace(r.stdout) != "supervisor" {
+		t.Fatalf("session role = %q, want supervisor", r.stdout)
+	}
+	wantExit(t, runEnv(t, root, []string{sid}, "session", "role", "--clear"), 0)
+	r = runEnv(t, root, []string{"ANTHILL_TIER=main", sid}, "session", "role")
+	if strings.TrimSpace(r.stdout) != "user" {
+		t.Fatalf("session role after clear = %q, want user", r.stdout)
+	}
+	wantExit(t, runIn(t, root, "session", "role", "supervisor"), 2) // no session known
+	wantExit(t, runEnv(t, root, []string{sid}, "session", "role", "robot"), 2)
+}
+
+// TestBacklogReporterVerb covers `backlog reporter`: it re-resolves the
+// reporter of an untriaged item, logs the change, is a no-op when unchanged,
+// and refuses an item that left intake.
+func TestBacklogReporterVerb(t *testing.T) {
+	root := mkTree(t)
+	wantExit(t, runEnv(t, root, []string{"CLAUDECODE=1"}, "backlog", "new", "--title", "Filed", "--value", "v", "--description", "d"), 0)
+	path := itemPath(root, "intake", 1, "filed")
+	if fm := readFrontmatter(t, path); fm["reporter"] != "worker" {
+		t.Fatalf("reporter = %q, want worker", fm["reporter"])
+	}
+	r := runEnv(t, root, []string{"CLAUDECODE=1", "ANTHILL_TIER=main"}, "backlog", "reporter", key(1))
+	wantExit(t, r, 0)
+	wantContains(t, r.stderr, "worker → user", "reporter note")
+	if fm := readFrontmatter(t, path); fm["reporter"] != "user" {
+		t.Fatalf("reporter = %q, want user", fm["reporter"])
+	}
+	wantContains(t, readAll(t, path), "reporter: worker → user", "log line")
+	r = runEnv(t, root, []string{"ANTHILL_TIER=main"}, "backlog", "reporter", key(1))
+	wantExit(t, r, 0)
+	wantContains(t, r.stderr, "unchanged", "no-op note")
+	wantExit(t, runIn(t, root, "backlog", "reporter", key(1), "--reporter", "robot"), 2)
+
+	writeItem(t, root, "cli", 2, "triaged", readyFields("Triaged", "cli"), "")
+	wantExit(t, runIn(t, root, "backlog", "reporter", key(2), "--reporter", "worker"), 6)
+}

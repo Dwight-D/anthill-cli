@@ -38,9 +38,11 @@ the item it holds (claim when its brief hands it one, deliver, block).
 ## Improvement flagging is always-on
 
 Whenever you hit friction — a missing tool, a rough process, a recurring
-papercut — file it to the backlog immediately. Submission is deliberately
-dumb: a **title** + a **value** (the pain it removes or potential it unlocks)
-is the whole ask; triage decides the rest. Flagging is always-on in every
+papercut — file it to the backlog immediately. Submission is facts, not
+judgment: a **title**, a **value** (the pain it removes or potential it
+unlocks) and a **description** of what you observed — what you were doing,
+what happened, what you expected, where — that a reader who never saw your
+session can act on; triage decides the rest. Flagging is always-on in every
 mode; *implementing* is opt-in via `triage`/`dispatch`. The `submit` skill is
 the reach-for handle (it points at the intake command); or file directly per
 `.anthill/backlog/README.md`.

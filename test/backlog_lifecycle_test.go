@@ -518,7 +518,7 @@ func TestNewFlags(t *testing.T) {
 		{"Inferred user", nil, "", "user"},
 		{"Flag wins", []string{"ANTHILL_REPORTER=supervisor"}, "user", "user"},
 	} {
-		args := []string{"--json", "backlog", "new", "--title", tc.title, "--value", "v"}
+		args := []string{"--json", "backlog", "new", "--title", tc.title, "--value", "v", "--description", "d"}
 		if tc.flag != "" {
 			args = append(args, "--reporter", tc.flag)
 		}

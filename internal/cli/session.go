@@ -52,7 +52,56 @@ func (a *App) newSessionCommand() *cobra.Command {
 		a.newSessionTouch(),
 		a.newSessionList(),
 		a.newSessionPrune(),
+		a.newSessionRole(),
 	)
+	return cmd
+}
+
+// newSessionRole builds `anthill session role`: a harness session marks its
+// own role once, and reporter resolution (§4) reads the mark.
+func (a *App) newSessionRole() *cobra.Command {
+	var sid string
+	var clear bool
+	cmd := &cobra.Command{
+		Use:   "role [supervisor|worker|user] [--session <id>] [--clear]",
+		Short: "Mark this harness session's role, or print the reporter a filing would record",
+		Long: "With a role: marks the session (--session, else CLAUDE_CODE_SESSION_ID) so items filed\n" +
+			"from its main loop record that reporter. --clear removes the mark. With neither: prints\n" +
+			"the reporter `backlog new` would record from the current environment.",
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 && !clear {
+				a.answer("%s", backlog.ResolveReporter(""))
+				return nil
+			}
+			if len(args) == 1 && clear {
+				return usageErr("pass a role or --clear, not both")
+			}
+			sid = backlog.ResolveSession(sid)
+			if sid == "" {
+				return usageErr("no harness session: pass --session or run inside a session that sets CLAUDE_CODE_SESSION_ID")
+			}
+			store, err := a.sessionStore()
+			if err != nil {
+				return err
+			}
+			if clear {
+				if err := store.ClearRole(sid); err != nil {
+					return wrapSessionErr(err)
+				}
+				a.note("cleared role of session %s", sid)
+				return nil
+			}
+			if err := store.SetRole(sid, args[0]); err != nil {
+				return wrapSessionErr(err)
+			}
+			a.note("session %s marked %s", sid, args[0])
+			a.answer("%s", args[0])
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&sid, "session", "", "harness session id (default: $CLAUDE_CODE_SESSION_ID)")
+	cmd.Flags().BoolVar(&clear, "clear", false, "remove the session's role mark")
 	return cmd
 }
 
@@ -77,6 +126,10 @@ func (a *App) newSessionLink() *cobra.Command {
 				return e
 			}
 			p.Item = it.ID // the canonical key, never the raw argument
+			// A harness hook that names the tier and no role gets the §4 resolution.
+			if p.Role == "" && os.Getenv(backlog.EnvTier) != "" {
+				p.Role = backlog.ResolveReporter("")
+			}
 			store := session.NewStore(bstore.Root())
 			rec, created, err := store.Link(p)
 			if err != nil {
