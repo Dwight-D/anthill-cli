@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/Dwight-D/anthill-cli/internal/backlog"
+	"github.com/Dwight-D/anthill-cli/internal/mdfile"
 )
 
 // newBacklogCommand builds the `anthill backlog` group.
@@ -257,7 +258,11 @@ func (a *App) newBacklogSet() *cobra.Command {
 					applied = append(applied, k+"="+v)
 				}
 			}
+			wasCRLF := false
 			if acceptanceSet || fileSet {
+				if raw, rerr := os.ReadFile(it.Path); rerr == nil {
+					wasCRLF = strings.Contains(string(raw), "\r\n")
+				}
 				it.ReplaceAcceptance(newAcceptance, backlog.ResolveActor(""))
 				applied = append(applied, "acceptance")
 			}
@@ -269,6 +274,18 @@ func (a *App) newBacklogSet() *cobra.Command {
 				moved = true
 			} else if err := store.Save(it); err != nil {
 				return wrapStoreErr(err)
+			}
+			if wasCRLF {
+				// Keep the file's CRLF line endings after the LF-normalized save.
+				raw, rerr := os.ReadFile(it.Path)
+				if rerr != nil {
+					return wrapStoreErr(rerr)
+				}
+				text := strings.ReplaceAll(string(raw), "\r\n", "\n")
+				text = strings.ReplaceAll(text, "\n", "\r\n")
+				if werr := mdfile.WriteAtomic(it.Path, []byte(text)); werr != nil {
+					return wrapStoreErr(werr)
+				}
 			}
 			renamed := false
 			if titleChanged {
