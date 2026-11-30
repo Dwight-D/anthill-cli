@@ -1,7 +1,12 @@
 package e2e_test
 
 import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -187,4 +192,195 @@ func TestSetJSON(t *testing.T) {
 	if obj["priority"] != "high" || obj["id"] != key(1) {
 		t.Fatalf("json = %v", obj)
 	}
+}
+
+// ---- --acceptance / --acceptance-file (ANT-32) --------------------------------
+
+const acceptBody = "## Why\n\nbecause\n\n## Acceptance\n\n- old line one\n- old line two\n\n## Notes\n\nkeep me\n"
+
+// runInStdin runs the binary against root with stdin fed from in.
+func runInStdin(t *testing.T, root, in string, args ...string) result {
+	t.Helper()
+	cmd := exec.Command(binPath, append([]string{"--root", root}, args...)...)
+	cmd.Env = hermeticEnv()
+	cmd.Stdin = strings.NewReader(in)
+	var so, se bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &so, &se
+	code := 0
+	if err := cmd.Run(); err != nil {
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) {
+			t.Fatalf("run %v: %v", args, err)
+		}
+		code = ee.ExitCode()
+	}
+	return result{stdout: so.String(), stderr: se.String(), exit: code}
+}
+
+// section returns the text between "## <name>" and the next "## " heading.
+func section(t *testing.T, doc, name string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(doc, "## "+name+"\n")
+	if !ok {
+		t.Fatalf("no ## %s section in:\n%s", name, doc)
+	}
+	if i := strings.Index(rest, "\n## "); i >= 0 {
+		rest = rest[:i]
+	}
+	return rest
+}
+
+func acceptItem(t *testing.T) (root, path string) {
+	t.Helper()
+	root = mkTree(t)
+	writeItem(t, root, "cli", 1, "acc", readyFields("Acc", "cli"), acceptBody)
+	return root, itemPath(root, "cli", 1, "acc")
+}
+
+// TestSetAcceptanceReplaces covers --acceptance: only the Acceptance body
+// changes, other sections stay byte-identical, and the change is logged.
+func TestSetAcceptanceReplaces(t *testing.T) {
+	root, path := acceptItem(t)
+	before := readAll(t, path)
+	wantExit(t, runIn(t, root, "backlog", "set", key(1), "--acceptance", "- new line A\n- new line B"), 0)
+	after := readAll(t, path)
+	acc := section(t, after, "Acceptance")
+	wantContains(t, acc, "- new line A", "Acceptance body")
+	wantContains(t, acc, "- new line B", "Acceptance body")
+	if strings.Contains(acc, "old line") {
+		t.Fatalf("old acceptance text survived: %q", acc)
+	}
+	wantContains(t, after, "## Why\n\nbecause\n", "Why section")
+	wantContains(t, after, "## Notes\n\nkeep me\n", "Notes section")
+	if section(t, before, "Why") != section(t, after, "Why") {
+		t.Fatal("Why section changed")
+	}
+	wantContains(t, after, "## Log", "Log after acceptance change")
+	wantContains(t, strings.ToLower(after), "acceptance-set", "Log line naming the change")
+}
+
+// TestSetAcceptanceCombinesWithPairs covers key=value plus --acceptance in one call.
+func TestSetAcceptanceCombinesWithPairs(t *testing.T) {
+	root, path := acceptItem(t)
+	wantExit(t, runIn(t, root, "backlog", "set", key(1), "priority=high", "--acceptance", "- combined"), 0)
+	if fm := readFrontmatter(t, path); fm["priority"] != "high" {
+		t.Fatalf("priority = %q, want high", fm["priority"])
+	}
+	wantContains(t, section(t, readAll(t, path), "Acceptance"), "- combined", "Acceptance body")
+}
+
+// TestSetAcceptanceFile covers --acceptance-file with a path.
+func TestSetAcceptanceFile(t *testing.T) {
+	root, path := acceptItem(t)
+	f := filepath.Join(t.TempDir(), "acc.txt")
+	if err := os.WriteFile(f, []byte("- from file\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	wantExit(t, runIn(t, root, "backlog", "set", key(1), "--acceptance-file", f), 0)
+	acc := section(t, readAll(t, path), "Acceptance")
+	wantContains(t, acc, "- from file", "Acceptance body")
+	if strings.Contains(acc, "old line") {
+		t.Fatalf("old acceptance survived: %q", acc)
+	}
+}
+
+// TestSetAcceptanceStdin covers --acceptance-file - reading stdin.
+func TestSetAcceptanceStdin(t *testing.T) {
+	root, path := acceptItem(t)
+	wantExit(t, runInStdin(t, root, "- from stdin\n- second\n", "backlog", "set", key(1), "--acceptance-file", "-"), 0)
+	acc := section(t, readAll(t, path), "Acceptance")
+	wantContains(t, acc, "- from stdin", "Acceptance body")
+	wantContains(t, acc, "- second", "Acceptance body")
+	wantContains(t, readAll(t, path), "## Notes\n\nkeep me\n", "Notes section")
+}
+
+// TestSetAcceptanceErrorsLeaveFileUntouched covers exit 3 and byte-identity
+// for: both flags, empty text, whitespace-only text, unreadable file.
+func TestSetAcceptanceErrorsLeaveFileUntouched(t *testing.T) {
+	root, path := acceptItem(t)
+	before := readAll(t, path)
+	f := filepath.Join(t.TempDir(), "acc.txt")
+	if err := os.WriteFile(f, []byte("- x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string][]string{
+		"both flags":      {"--acceptance", "- a", "--acceptance-file", f},
+		"empty":           {"--acceptance", ""},
+		"whitespace":      {"--acceptance", "   \n\t "},
+		"missing file":    {"--acceptance-file", filepath.Join(t.TempDir(), "nope.txt")},
+		"pair plus empty": {"priority=high", "--acceptance", " "},
+	}
+	for name, extra := range cases {
+		r := runIn(t, root, append([]string{"backlog", "set", key(1)}, extra...)...)
+		if r.exit != 3 {
+			t.Fatalf("%s: exit %d, want 3 (stderr %q)", name, r.exit, r.stderr)
+		}
+		if strings.TrimSpace(r.stderr) == "" {
+			t.Fatalf("%s: no message on stderr", name)
+		}
+		if got := readAll(t, path); got != before {
+			t.Fatalf("%s: file changed", name)
+		}
+	}
+	wantExit(t, runInStdin(t, root, "  \n", "backlog", "set", key(1), "--acceptance-file", "-"), 3)
+	if readAll(t, path) != before {
+		t.Fatal("empty stdin changed the file")
+	}
+}
+
+// TestSetAcceptanceNoArgsStillUsage keeps exit 2 for neither pairs nor flags.
+func TestSetAcceptanceNoArgsStillUsage(t *testing.T) {
+	root, _ := acceptItem(t)
+	wantExit(t, runIn(t, root, "backlog", "set", key(1)), 2)
+}
+
+// TestSetAcceptancePreservesCRLF covers keeping the file's line endings.
+func TestSetAcceptancePreservesCRLF(t *testing.T) {
+	root, path := acceptItem(t)
+	raw := strings.ReplaceAll(readAll(t, path), "\r\n", "\n")
+	raw = strings.ReplaceAll(raw, "\n", "\r\n")
+	writeRaw(t, path, raw)
+	wantExit(t, runIn(t, root, "backlog", "set", key(1), "--acceptance", "- crlf new"), 0)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(b)
+	wantContains(t, got, "- crlf new", "Acceptance body")
+	if strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") {
+		t.Fatalf("bare LF found in a CRLF file:\n%q", got)
+	}
+	wantContains(t, got, "keep me\r\n", "Notes section kept CRLF")
+}
+
+// TestSetAcceptanceMissingSection covers creating Acceptance when absent.
+func TestSetAcceptanceMissingSection(t *testing.T) {
+	root := mkTree(t)
+	writeItem(t, root, "cli", 1, "noacc", readyFields("No acc", "cli"), "## Why\n\nbecause\n")
+	wantExit(t, runIn(t, root, "backlog", "set", key(1), "--acceptance", "- created"), 0)
+	got := readAll(t, itemPath(root, "cli", 1, "noacc"))
+	wantContains(t, section(t, got, "Acceptance"), "- created", "created Acceptance")
+	wantContains(t, got, "## Why\n\nbecause\n", "Why section")
+}
+
+// TestSetAcceptanceIgnoresFencedHeading covers a fenced "## Acceptance" line.
+func TestSetAcceptanceIgnoresFencedHeading(t *testing.T) {
+	root := mkTree(t)
+	body := "## Why\n\n```\n## Acceptance\nfake\n```\n\n## Acceptance\n\n- real old\n"
+	writeItem(t, root, "cli", 1, "fence", readyFields("Fence", "cli"), body)
+	wantExit(t, runIn(t, root, "backlog", "set", key(1), "--acceptance", "- real new"), 0)
+	got := readAll(t, itemPath(root, "cli", 1, "fence"))
+	wantContains(t, got, "```\n## Acceptance\nfake\n```", "fenced block untouched")
+	wantContains(t, got, "- real new", "real Acceptance replaced")
+	if strings.Contains(got, "real old") {
+		t.Fatal("real Acceptance not replaced")
+	}
+}
+
+// TestSetHelpDocumentsAcceptanceFlags covers --help.
+func TestSetHelpDocumentsAcceptanceFlags(t *testing.T) {
+	r := run(t, "backlog", "set", "--help")
+	out := r.stdout + r.stderr
+	wantContains(t, out, "--acceptance", "set --help")
+	wantContains(t, out, "--acceptance-file", "set --help")
 }
