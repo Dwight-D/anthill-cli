@@ -187,3 +187,45 @@ func AppendToSection(body, heading, text string, order []string) string {
 	}
 	return strings.Join(out, "\n")
 }
+
+// ReplaceSection replaces the body of the named section with text, leaving
+// every other line untouched. When the section is absent it is created as
+// AppendToSection would.
+func ReplaceSection(body, heading, text string, order []string) string {
+	norm := strings.TrimRight(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+	text = strings.Trim(text, "\n")
+	lines := []string{}
+	if norm != "" {
+		lines = strings.Split(norm, "\n")
+	}
+	start, end := -1, len(lines)
+	inFence := false
+	for i, l := range lines {
+		if isFence(l) {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if h, ok := headingOf(l); ok {
+			if start >= 0 {
+				end = i
+				break
+			}
+			if h == heading {
+				start = i
+			}
+		}
+	}
+	if start < 0 {
+		return AppendToSection(body, heading, text, order)
+	}
+	out := append([]string{}, lines[:start+1]...)
+	out = append(out, strings.Split(text, "\n")...)
+	if end < len(lines) {
+		out = append(out, "")
+	}
+	out = append(out, lines[end:]...)
+	return strings.Join(out, "\n")
+}

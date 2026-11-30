@@ -143,7 +143,8 @@ anthill
 │   ├── release <id>            in-progress → triaged, drops the claim
 │   ├── park <id> "reason" / unpark <id>
 │   ├── close <id> --done|--reject|--discard|--remove ["reason"]
-│   ├── set <id> key=value…     free fields only; workstream= moves the file
+│   ├── set <id> key=value…     free fields only; workstream= moves the file;
+│   │                           --acceptance <text> | --acceptance-file <path|-> replaces ## Acceptance
 │   ├── validate [--strict]     list every violation as <id>: <rule>: <message>
 │   ├── migrate [--dry-run]     upgrade items to schema 2 (idempotent)
 │   └── prune [--older-than d] [--dry-run]   purge discarded/

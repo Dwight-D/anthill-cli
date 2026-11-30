@@ -2,6 +2,15 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+### Added — `backlog set --acceptance` / `--acceptance-file` (ANT-32)
+
+`anthill backlog set <id> --acceptance "<text>"` or `--acceptance-file <path|->`
+(`-` reads stdin) replaces the body of the item's `## Acceptance` section and
+logs the change. The flags combine with `key=value` pairs. Both flags together,
+or empty text, exit 3 and leave the file untouched.
+
 ## 0.3.4 — 2026-11-30
 
 ### Changed — embedded template re-vendored at anthill-fw `93a5f3a`

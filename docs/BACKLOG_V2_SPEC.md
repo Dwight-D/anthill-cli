@@ -398,6 +398,8 @@ anthill backlog work <id> [--init] [--clear <slot>]… [--json]
 anthill backlog set <id> key=value …    free fields only: title summary value source hint
                                          note priority disposition change-type risk verify
                                          workstream (moves file)
+                                         --acceptance <text> | --acceptance-file <path|->
+                                           replaces the ## Acceptance body (combinable; both or empty: exit 3)
 ```
 
 `stage` sets or clears the stage (§2.2) and creates the work directory. An
