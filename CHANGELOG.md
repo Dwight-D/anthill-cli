@@ -2,6 +2,17 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+### Changed — embedded template re-vendored at anthill-fw `93a5f3a`
+
+The `supervisor` skill maps each brief ROLE to an `anthill-claude` worker
+agent type (`coder`, `thinker`, `researcher`; discovery through `explore`),
+with `general-purpose` as the fallback for briefs that need a tool no lean
+type has. The task-loop bindings template's work-branch example is
+`task-loop-<KEY>`. Consumers adopt both with `anthill sync`; the worker types
+need `anthill-claude` 0.10.0 or newer.
+
 ## 0.3.3 — 2026-11-29
 
 ### Fixed — parallel `backlog new` is reliable on Windows (ANT-14)

@@ -42,7 +42,7 @@ release it when done; on one resource, stages run serially. A lease that
 cannot be taken within <N min> → the stage returns blocked (environment).
 
 ## Branch and commit policy
-<e.g. work branch task-loop/<KEY>, path-scoped commits tagged with the key,
+<e.g. work branch task-loop-<KEY>, path-scoped commits tagged with the key,
 no push | commit to main>
 
 ## Evidence by role

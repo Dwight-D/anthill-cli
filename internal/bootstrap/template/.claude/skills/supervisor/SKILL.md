@@ -173,8 +173,9 @@ for orchestration of tasks within the session, not to preserve intent.
    signatures the tests need); test evidence comes only from the runner.
    An item whose `verify` calls for no tests (`none`, `build`, `manual`)
    is on the trivial path: the implementer implements and delivers with
-   the build gate as evidence. Workers use `explore`
-   skill to find relevant code instead of reading everything themselves.
+   the build gate as evidence. A lean worker type cannot spawn
+   subagents or invoke skills: run the `explore` skill yourself and point
+   the brief at its report, or name the files to read.
 5. For a large or complex task, first have a subagent write distilled
    context — what in the code and documentation is relevant to the task,
    in one file — and point the worker briefs at it, so workers do not
@@ -184,6 +185,29 @@ for orchestration of tasks within the session, not to preserve intent.
    per-wave "run these tests" done check for the implementer.
 6. Verify every skill/command name in a brief against bindings — workers
    inherit your mistakes.
+7. Pick the agent type by the brief's `ROLE` (see Agent types below);
+   `general-purpose` is the fallback, not the default.
+
+### Agent types
+
+With the `anthill-claude` plugin installed, every hand-written brief
+spawns a lean worker type. A lean type lists only the tools its role
+needs and starts at about a third of a `general-purpose` subagent's cost;
+the worker types preload the autonomy contract, so the `/autonomous`
+first line works, and carry `SendMessage` for reporting.
+
+| ROLE | `subagent_type` |
+|---|---|
+| `implement`, `write-tests`, `run-tests`, `docs` | `anthill-claude:coder` |
+| `investigate`, `spec` | `anthill-claude:thinker` |
+| `investigate` that needs web sources | `anthill-claude:researcher` |
+| throwaway codebase discovery | the `explore` skill (`anthill-claude:explorer`) |
+
+Use `general-purpose` only when the brief needs a tool no lean type has —
+the Agent or Skill tool, an MCP server, Artifact — and name that tool in
+the brief. The task loop's `loop-*` types are the workflow's own; never
+spawn them by hand. Without the plugin, every brief spawns
+`general-purpose`.
 
 ### Delegation gate
 
@@ -262,8 +286,9 @@ skill's.
   environment changed).
 - Recycle early: a worker past 200k tokens lands state and is torn
   down; spawn cold on the next task.
-- Brief workers to push large exploratory reads onto throwaway subagents
-  that return conclusions only.
+- Keep large exploratory reads out of worker context: run discovery
+  (`explore`) or distilled context (Spawning, step 5) before the brief, so
+  the worker starts from conclusions.
 
 ## Investigations & scratchpad
 
