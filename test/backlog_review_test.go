@@ -25,8 +25,8 @@ func seedReview(t *testing.T) string {
 	writeItem(t, root, "cli", 6, "run", withField(claimedFields("Run", "cli"), "stage", "implement"), "body")
 	writeItem(t, root, "cli", 7, "tri", readyFields("Tri", "cli"), "body")
 	mkDoc(t, root, ".anthill/backlog/work/"+key(2)+"/research.md", "r\n")
-	mkDoc(t, root, "docs/attached-spec.md", "s\n")
-	wantExit(t, runIn(t, root, "backlog", "attach", key(3), "spec", "docs/attached-spec.md"), 0)
+	specPath := mkDoc(t, root, "docs/attached-spec.md", "s\n")
+	wantExit(t, runIn(t, root, "backlog", "attach", key(3), "spec", specPath), 0)
 	return root
 }
 
