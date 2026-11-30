@@ -104,6 +104,33 @@ func (m SlotMap) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// PlanView is the item's plan as reported by `work --json`: research and spec
+// are "" when undecided, test is [] when undecided.
+type PlanView struct {
+	Research string   `json:"research"`
+	Spec     string   `json:"spec"`
+	Test     []string `json:"test"`
+}
+
+// fieldSlot reports whether the slot's attachment is stored in the item's
+// frontmatter field of the same name (spec and research) rather than in a
+// pointer file.
+func fieldSlot(slot string) bool { return slot == SlotSpec || slot == SlotResearch }
+
+// slotField returns the item's plan field value behind a field slot.
+func slotField(it *Item, slot string) string {
+	if it == nil {
+		return ""
+	}
+	switch slot {
+	case SlotSpec:
+		return it.Spec
+	case SlotResearch:
+		return it.Research
+	}
+	return ""
+}
+
 // WorkView is the machine-readable state of an item's work directory
 // (`anthill backlog work <id> --json`). Dir is root-relative.
 type WorkView struct {
@@ -117,6 +144,10 @@ type WorkView struct {
 	Exists    bool     `json:"exists"`
 	Slots     SlotMap  `json:"slots"`
 	Problems  []string `json:"problems"`
+	// Plan is the item's plan fields; Acceptance is true when ## Acceptance
+	// holds non-whitespace text.
+	Plan       PlanView `json:"plan"`
+	Acceptance bool     `json:"acceptance"`
 }
 
 func (s *Store) workRoot() string { return filepath.Join(s.dir(), WorkDir) }
@@ -188,21 +219,49 @@ func (s *Store) attachTargetOK(target string) bool {
 
 // resolveSlot resolves one slot of the work directory dir. problem is a
 // human line for a broken or conflicting slot.
-func (s *Store) resolveSlot(dir, slot string) (info SlotInfo, problem string) {
+//
+// The spec and research slots take their attachment from the item's field of
+// the same name (it), every other slot from a pointer file <slot>.attach. A
+// non-empty <slot>.md together with a path in the field is a conflict.
+func (s *Store) resolveSlot(it *Item, dir, slot string) (info SlotInfo, problem string) {
 	md := filepath.Join(dir, slot+".md")
 	att := filepath.Join(dir, slot+".attach")
 	_, mdErr := os.Stat(md)
-	_, attErr := os.Stat(att)
-	hasMD, hasAtt := mdErr == nil, attErr == nil
+	hasMD := mdErr == nil
+	var hasAtt bool
+	var target string
+	if fieldSlot(slot) {
+		if v := slotField(it, slot); IsPlanPath(v) {
+			hasAtt, target = true, v
+		}
+		if hasMD {
+			if data, err := os.ReadFile(md); err != nil || len(bytes.TrimSpace(data)) == 0 {
+				hasMD = false
+			}
+		}
+	} else {
+		_, attErr := os.Stat(att)
+		hasAtt = attErr == nil
+	}
 	info = SlotInfo{Kind: KindEmpty}
 	var readPath string
 	switch {
 	case hasMD && hasAtt:
 		info.Kind = KindConflict
-		problem = fmt.Sprintf("slot %s has both %s.md and %s.attach", slot, slot, slot)
+		if fieldSlot(slot) {
+			problem = fmt.Sprintf("slot %s has both %s.md and the %s path %s", slot, slot, slot, target)
+		} else {
+			problem = fmt.Sprintf("slot %s has both %s.md and %s.attach", slot, slot, slot)
+		}
 	case hasAtt:
-		target, err := readAttachTarget(att)
-		if err != nil || !s.attachTargetOK(target) {
+		if !fieldSlot(slot) {
+			var err error
+			target, err = readAttachTarget(att)
+			if err != nil {
+				target = ""
+			}
+		}
+		if !s.attachTargetOK(target) {
 			info.Kind = KindBroken
 			problem = fmt.Sprintf("slot %s attachment target %q is missing", slot, target)
 		} else {
@@ -242,12 +301,14 @@ func (s *Store) ResolveWork(it *Item) *WorkView {
 	v := &WorkView{
 		ID: it.ID, Status: it.Status, Stage: it.Stage, ClaimedBy: it.ClaimedBy, Verify: it.Verify,
 		Dir: s.rel(dir), Root: s.absPath(s.root), Slots: SlotMap{}, Problems: []string{},
+		Plan: PlanView{Research: it.Research, Spec: it.Spec, Test: append([]string{}, it.Test...)},
 	}
+	v.Acceptance = strings.TrimSpace(it.Sections()["Acceptance"]) != ""
 	if info, err := os.Stat(dir); err == nil && info.IsDir() {
 		v.Exists = true
 	}
 	for _, slot := range Slots {
-		info, problem := s.resolveSlot(dir, slot)
+		info, problem := s.resolveSlot(it, dir, slot)
 		if info.Path != "" {
 			info.Abs = s.absPath(filepath.Join(s.root, filepath.FromSlash(info.Path)))
 		}
@@ -307,6 +368,14 @@ func (s *Store) ClearSlots(it *Item, slots []string, by string) ([]string, error
 	var moved []string
 	for _, slot := range slots {
 		did := false
+		if fieldSlot(slot) && IsPlanPath(slotField(it, slot)) {
+			if slot == SlotSpec {
+				it.Spec = ""
+			} else {
+				it.Research = ""
+			}
+			did = true
+		}
 		for _, name := range []string{slot + ".md", slot + ".attach"} {
 			if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 				if os.IsNotExist(err) {
@@ -382,8 +451,15 @@ func (s *Store) Attach(it *Item, slot, path string, replace bool, by string) (st
 			return "", err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, slot+".attach"), []byte(rel+"\n"), 0o644); err != nil {
-		return "", err
+	switch slot {
+	case SlotSpec:
+		it.Spec = rel
+	case SlotResearch:
+		it.Research = rel
+	default:
+		if err := os.WriteFile(filepath.Join(dir, slot+".attach"), []byte(rel+"\n"), 0o644); err != nil {
+			return "", err
+		}
 	}
 	it.appendLog("attach "+slot+" "+rel, ResolveActor(by), "", "")
 	return rel, s.Save(it)
@@ -397,6 +473,18 @@ func (s *Store) Detach(it *Item, slot, by string) error {
 	}
 	if !IsAttachableSlot(slot) {
 		return invalid("slot %s cannot be attached (attachable: instructions, requirements, research, context, spec)", slot)
+	}
+	if fieldSlot(slot) {
+		if !IsPlanPath(slotField(it, slot)) {
+			return fmt.Errorf("%w: slot %s has no attachment", ErrNotFound, slot)
+		}
+		if slot == SlotSpec {
+			it.Spec = ""
+		} else {
+			it.Research = ""
+		}
+		it.appendLog("detach "+slot, ResolveActor(by), "", "")
+		return s.Save(it)
 	}
 	p := filepath.Join(s.WorkDirPath(it), slot+".attach")
 	if err := os.Remove(p); err != nil {
@@ -477,7 +565,7 @@ func (s *Store) validateWork(res *ValidateResult, prefix string) error {
 		}
 		dir := filepath.Join(s.workRoot(), name)
 		for _, slot := range Slots {
-			info, problem := s.resolveSlot(dir, slot)
+			info, problem := s.resolveSlot(nil, dir, slot)
 			switch info.Kind {
 			case KindConflict:
 				res.add(name, "slot-conflict", "%s", problem)
@@ -487,4 +575,57 @@ func (s *Store) validateWork(res *ValidateResult, prefix string) error {
 		}
 	}
 	return nil
+}
+
+// StartInfo is the `start` object of `work --start --json` (F-IP-C31).
+type StartInfo struct {
+	Claimed         bool            `json:"claimed"`
+	ClaimedByBefore string          `json:"claimed-by-before"`
+	Placement       PlacementResult `json:"placement"`
+	Bindings        *BindingsView   `json:"bindings"`
+}
+
+// StartedWork is the `work --json` object plus the `start` key.
+type StartedWork struct {
+	*WorkView
+	Start StartInfo `json:"start"`
+}
+
+// LoopHandle is the claimant handle a task-loop run holds for an item.
+func LoopHandle(key string) string { return "task-loop:" + key }
+
+// StartWork is the task loop's preflight (F-IP-C31): it creates the work
+// directory, records the claimant found, claims the item as task-loop:<KEY>
+// unless it is already in-progress under that handle, verifies the placement
+// and reads the bindings. It writes no stage. Placement and bindings problems
+// are data in the result.
+func (s *Store) StartWork(it *Item, p PlacementOptions) (*StartedWork, error) {
+	if err := p.Validate(); err != nil {
+		return nil, err
+	}
+	if err := s.EnsureWorkDir(it); err != nil {
+		return nil, err
+	}
+	handle := LoopHandle(it.ID)
+	before := it.ClaimedBy
+	if !(it.Status == StatusInProgress && it.ClaimedBy == handle) {
+		claimed, err := s.Claim(it, handle, "", false)
+		if err != nil {
+			return nil, err
+		}
+		it = claimed
+	}
+	b, err := ReadBindings(s.root)
+	if err != nil {
+		return nil, err
+	}
+	return &StartedWork{
+		WorkView: s.ResolveWork(it),
+		Start: StartInfo{
+			Claimed:         true,
+			ClaimedByBefore: before,
+			Placement:       VerifyPlacement(p),
+			Bindings:        b,
+		},
+	}, nil
 }

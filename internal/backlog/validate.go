@@ -16,7 +16,7 @@ import (
 )
 
 // ErrNeedsMigration indicates the tree holds items written under an earlier
-// schema (no `schema: 4` stamp in workstreams.md); `anthill backlog migrate`
+// schema (no `schema: 5` stamp in workstreams.md); `anthill backlog migrate`
 // upgrades it.
 var ErrNeedsMigration = fmt.Errorf("backlog is not on schema %d: run 'anthill backlog migrate' to upgrade it", CurrentSchema)
 
@@ -38,6 +38,9 @@ func (s *Store) validateForPersist(it *Item) error {
 		if v := it.Field(k); v != "" && !EnumValues(k)[v] {
 			return illegalEnum(k, v)
 		}
+	}
+	if probs := it.PlanProblems(); len(probs) > 0 {
+		return invalid("%s", probs[0])
 	}
 	return nil
 }
@@ -89,7 +92,7 @@ var liveIntakeStatuses = map[string]bool{
 	StatusParked: true, StatusInProgress: true, StatusValidation: true, StatusBlocked: true,
 }
 
-// Validate certifies the backlog tree against the schema-4 rules: frontmatter,
+// Validate certifies the backlog tree against the schema-5 rules: frontmatter,
 // unknown-key, location, enum, required (by stage), disposition-coherence,
 // hint-stripped, escalation-ref, stray-file, filename-form, id-unique (by
 // key number across every directory), former-id-unique, key-prefix-missing,
@@ -280,6 +283,22 @@ func (s *Store) validateFile(res *ValidateResult, data []byte, id, label string,
 	if len(declared) > 0 && it.ChangeType != "" && !declared[it.ChangeType] {
 		res.Warnings = append(res.Warnings, Violation{ID: id, Rule: "change-type-vocab",
 			Message: fmt.Sprintf("change-type %q is outside the declared vocabulary", it.ChangeType)})
+	}
+
+	// plan-value, attach-target and slot-conflict for the plan fields.
+	for _, p := range it.PlanProblems() {
+		res.add(id, "plan-value", "%s", p)
+	}
+	for _, f := range []struct{ slot, v string }{{SlotResearch, it.Research}, {SlotSpec, it.Spec}} {
+		if !IsPlanPath(f.v) {
+			continue
+		}
+		if !s.attachTargetOK(f.v) {
+			res.add(id, "attach-target", "%s path %q is missing", f.slot, f.v)
+		}
+		if data, err := os.ReadFile(filepath.Join(s.workRoot(), id, f.slot+".md")); err == nil && len(bytes.TrimSpace(data)) > 0 {
+			res.add(id, "slot-conflict", "slot %s has both %s.md and the path %s", f.slot, f.slot, f.v)
+		}
 	}
 
 	// stage-coherence: a stage belongs to a live claim.

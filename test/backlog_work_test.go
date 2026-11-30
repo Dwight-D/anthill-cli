@@ -90,13 +90,13 @@ func TestWorkJSONShape(t *testing.T) {
 // broken (missing target), conflict (both forms), and whitespace-only = empty.
 func TestWorkKinds(t *testing.T) {
 	root := mkTree(t)
-	workItem(t, root)
+	// The spec attachment is a path in the item field (F-IP-C22).
+	writeItem(t, root, "cli", 1, "w", withField(withField(claimedFields("W", "cli"), "stage", "spec-review"), "spec", "docs/s.md"), "## Log\n")
 	mkDoc(t, root, "docs/s.md", "spec\n")
 	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/research.md", "findings\n")
 	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/context.attach", "docs/s.md\n")
 	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/requirements.attach", "docs/missing.md\n")
 	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/spec.md", "inline\n")
-	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/spec.attach", "docs/s.md\n")
 	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/instructions.md", "  \n\n")
 	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/api.md", "")
 
@@ -124,7 +124,7 @@ func TestWorkKinds(t *testing.T) {
 		t.Fatalf("problems = %v, want 2", probs)
 	}
 	joined := probs[0].(string) + "\n" + probs[1].(string)
-	wantContains(t, joined, "slot spec has both spec.md and spec.attach", "problems")
+	wantContains(t, joined, "slot spec", "problems")
 	wantContains(t, joined, "slot requirements attachment target \"docs/missing.md\" is missing", "problems")
 
 	// Human output: one line per slot, the stage, and problems on stderr.
@@ -233,14 +233,16 @@ func TestWorkClearHistoryNumbering(t *testing.T) {
 	}
 
 	// Conflict slot: both files move, consecutively numbered; repeatable flag.
+	// The spec attachment is a path in the item field (F-IP-C22).
+	writeItem(t, root, "cli", 1, "w", withField(withField(claimedFields("W", "cli"), "stage", "spec-review"), "spec", "docs/s.md"), "## Log\n")
 	mkDoc(t, root, rel+"spec.md", "inline\n")
-	mkDoc(t, root, rel+"spec.attach", "docs/s.md\n")
 	mkDoc(t, root, rel+"tests.md", "t\n")
 	wantExit(t, runIn(t, root, "backlog", "work", key(1), "--clear", "spec", "--clear", "tests"), 0)
 	wantFileGone(t, filepath.Join(dir, "spec.md"))
-	wantFileGone(t, filepath.Join(dir, "spec.attach"))
 	wantFilePresent(t, filepath.Join(dir, "history", "spec.1.md"))
-	wantFilePresent(t, filepath.Join(dir, "history", "spec.2.md"))
+	if v := readFrontmatter(t, p)["spec"]; v != "" {
+		t.Fatalf("--clear spec must also empty the item field, got %q", v)
+	}
 	wantFilePresent(t, filepath.Join(dir, "history", "tests.1.md"))
 	if n := strings.Count(readAll(t, p), "work --clear spec by"); n != 1 {
 		t.Fatalf("conflict slot logged %d times, want once", n)
@@ -360,5 +362,66 @@ func TestWorkJSONAbsolutePaths(t *testing.T) {
 	wantExit(t, h, 0)
 	if strings.Contains(h.stdout, "abs-path") {
 		t.Fatalf("human output must not change:\n%s", h.stdout)
+	}
+}
+
+// planOf decodes the `plan` object of a work --json payload.
+func planOf(t *testing.T, obj map[string]any) map[string]any {
+	t.Helper()
+	pl, ok := obj["plan"].(map[string]any)
+	if !ok {
+		t.Fatalf("no plan object: %v", obj)
+	}
+	return pl
+}
+
+// TestWorkJSONPlanAndAcceptance covers F-IP-C30: plan.research and plan.spec
+// are "" when undecided, plan.test is [] (not null); acceptance is true only
+// when ## Acceptance holds non-whitespace text.
+func TestWorkJSONPlanAndAcceptance(t *testing.T) {
+	root := mkTree(t)
+	writeItem(t, root, "cli", 1, "w", claimedFields("W", "cli"), "## Description\nd\n\n## Acceptance\n\n## Log\n")
+	obj := workJSON(t, root, 1)
+	pl := planOf(t, obj)
+	if pl["research"] != "" || pl["spec"] != "" {
+		t.Fatalf("undecided plan = %v, want empty strings", pl)
+	}
+	if tests, ok := pl["test"].([]any); !ok || len(tests) != 0 {
+		t.Fatalf("undecided plan.test = %v, want []", pl["test"])
+	}
+	if obj["acceptance"] != false {
+		t.Fatalf("acceptance = %v, want false for an empty section", obj["acceptance"])
+	}
+
+	f := withField(withField(withField(claimedFields("W", "cli"), "research", "none"), "spec", "docs/foo.md"), "test", "[unit, http]")
+	writeItem(t, root, "cli", 2, "p", f, "## Description\nd\n\n## Acceptance\n- it works\n\n## Log\n")
+	mkDoc(t, root, "docs/foo.md", "spec\n")
+	obj = workJSON(t, root, 2)
+	pl = planOf(t, obj)
+	if pl["research"] != "none" || pl["spec"] != "docs/foo.md" {
+		t.Fatalf("plan = %v", pl)
+	}
+	tests, _ := pl["test"].([]any)
+	if len(tests) != 2 || tests[0] != "unit" || tests[1] != "http" {
+		t.Fatalf("plan.test = %v, want [unit http]", pl["test"])
+	}
+	if obj["acceptance"] != true {
+		t.Fatalf("acceptance = %v, want true", obj["acceptance"])
+	}
+	// A path in the spec field fills the spec slot as an attachment.
+	if s := slotOf(t, obj, "spec"); s["kind"] != "attached" || s["filled"] != true || s["path"] != "docs/foo.md" {
+		t.Fatalf("spec slot = %v, want attached docs/foo.md", s)
+	}
+	// A keyword in the field leaves the slot empty.
+	f = withField(claimedFields("W", "cli"), "spec", "full")
+	writeItem(t, root, "cli", 3, "k", f, "## Log\n")
+	if s := slotOf(t, workJSON(t, root, 3), "spec"); s["kind"] != "empty" || s["filled"] != false {
+		t.Fatalf("keyword spec slot = %v, want empty", s)
+	}
+	// A path to a missing file is a broken slot.
+	f = withField(claimedFields("W", "cli"), "research", "docs/missing.md")
+	writeItem(t, root, "cli", 4, "b", f, "## Log\n")
+	if s := slotOf(t, workJSON(t, root, 4), "research"); s["kind"] != "broken" || s["filled"] != false {
+		t.Fatalf("research slot = %v, want broken", s)
 	}
 }

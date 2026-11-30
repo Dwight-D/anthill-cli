@@ -14,7 +14,7 @@ import (
 )
 
 // CurrentSchema is the backlog schema version this CLI writes and validates.
-const CurrentSchema = 4
+const CurrentSchema = 5
 
 // ErrSchemaTooNew indicates the tree is stamped with a schema newer than this
 // CLI understands. The CLI maps it to exit 6.

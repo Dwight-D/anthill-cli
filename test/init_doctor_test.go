@@ -15,7 +15,7 @@ func workstreamsPath(root string) string { return filepath.Join(backlogDir(root)
 
 // TestInitScaffolds covers `anthill init` (spec §3.14): scaffolds the .anthill/
 // tree with the standard workstream dirs, escalations/, empty runtime files,
-// and a workstreams.md stamped `schema: 4` with a derived key-prefix.
+// and a workstreams.md stamped `schema: 5` with a derived key-prefix.
 func TestInitScaffolds(t *testing.T) {
 	dir := t.TempDir()
 	r := run(t, "init", "--root", dir)
@@ -32,8 +32,8 @@ func TestInitScaffolds(t *testing.T) {
 	wantFilePresent(t, filepath.Join(base, "escalations", "LOG.md"))
 
 	fm := readFrontmatter(t, workstreamsPath(dir))
-	if fm["schema"] != "4" {
-		t.Fatalf("init workstreams.md schema = %q, want 4: %v", fm["schema"], fm)
+	if fm["schema"] != "5" {
+		t.Fatalf("init workstreams.md schema = %q, want 5: %v", fm["schema"], fm)
 	}
 	if !prefixRe.MatchString(fm["key-prefix"]) {
 		t.Fatalf("init workstreams.md key-prefix = %q, want 2-5 uppercase letters", fm["key-prefix"])
@@ -67,7 +67,7 @@ func TestInitFillsPrefixPlaceholder(t *testing.T) {
 		}
 	}
 	writeRaw(t, workstreamsPath(root),
-		"---\nschema: 4\nkey-prefix: <PREFIX>   # 2-5 uppercase letters; anthill init fills it\nsweep-order: cli\n---\n")
+		"---\nschema: 5\nkey-prefix: <PREFIX>   # 2-5 uppercase letters; anthill init fills it\nsweep-order: cli\n---\n")
 
 	r := runIn(t, root, "backlog", "new", "--title", "Too early", "--value", "v")
 	wantExit(t, r, 6)
@@ -133,7 +133,7 @@ func TestDoctorChangeTypeVocabWarnsNotFails(t *testing.T) {
 	// Declare a narrow vocabulary (streams match the scaffolded dirs so Section B
 	// sweep-order stays healthy); the item below uses a change-type outside it.
 	writeRaw(t, workstreamsPath(dir),
-		"---\nschema: 4\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, product, dev, process\nnever-implicit:\nchange-types: doc, tooling\n---\n\n# Workstreams\n")
+		"---\nschema: 5\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, product, dev, process\nnever-implicit:\nchange-types: doc, tooling\n---\n\n# Workstreams\n")
 	writeItem(t, dir, "dev", 1, "novel-item", withField(readyFields("t", "dev"), "change-type", "new-assembly"), "")
 
 	r := runIn(t, dir, "doctor")

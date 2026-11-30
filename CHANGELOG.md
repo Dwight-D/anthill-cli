@@ -2,6 +2,16 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+### Added - item plan (schema 5)
+
+- Item fields `research` (`none` | `needed` | a path), `spec` (`brief` | `full` | a path) and `test` (flow list of test modes) with the `## Plan` body section; `show`, `list --fields` and the item JSON carry them. `set` refuses them (exit 3) and names `plan`.
+- `backlog plan <id>`: fill-only field flags (exit 5 on a different decided value, `--force` overwrites), `--clear`, `--plan-file` (appends a `## Plan` entry), `--acceptance-file` (only into an empty `## Acceptance`), one Log line per call.
+- `attach` / `--detach` for `spec` and `research` store the path in the item's field; the other attachable slots keep pointer files. `validate` gains `plan-value`; `attach-target` and `slot-conflict` cover the field paths.
+- `work --json` reports `plan` and `acceptance`. `work --start --json [--placement current|branch|worktree --branch --checkout --worktree]` is the task loop's preflight: it claims as `task-loop:<KEY>`, verifies the placement with read-only git and reads the bindings file; problems are data (exit 0).
+- Schema 5: `anthill backlog migrate` moves `spec.attach` / `research.attach` pointer files into the item fields and stamps `schema: 5`.
+
 ## 0.5.0 — 2026-11-30
 
 ### Changed — embedded template at anthill-fw 75f5ca3

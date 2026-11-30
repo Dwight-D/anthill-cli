@@ -1,5 +1,7 @@
 package backlog
 
+import "strings"
+
 // IsSettableKey reports whether key may be mutated via `backlog set`.
 func IsSettableKey(key string) bool { return settableKeys[key] }
 
@@ -67,6 +69,12 @@ func (it *Item) Field(key string) string {
 		return it.Risk
 	case "verify":
 		return it.Verify
+	case "research":
+		return it.Research
+	case "spec":
+		return it.Spec
+	case "test":
+		return strings.Join(it.Test, ",")
 	case "source":
 		return it.Source
 	case "hint":
@@ -107,7 +115,7 @@ func (it *Item) Field(key string) string {
 var FieldNames = []string{
 	"id", "title", "summary", "value", "workstream", "status", "stage", "dispatch",
 	"disposition", "priority", "reporter", "change-type", "risk", "verify",
-	"source", "hint", "note", "created-at", "triaged-at", "claimed-at",
+	"research", "spec", "test", "source", "hint", "note", "created-at", "triaged-at", "claimed-at",
 	"claimed-by", "session", "delivered-at", "closed-at", "former-id", "path", "ready", "active",
 }
 
