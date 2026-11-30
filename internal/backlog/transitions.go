@@ -415,3 +415,9 @@ func (s *Store) Close(it *Item, mode, reason, by string, force bool) (bool, erro
 	}
 	return false, invalid("unknown close mode %q (want done|reject|discard|remove)", mode)
 }
+
+// ReplaceAcceptance replaces the body of "## Acceptance" and logs the change.
+func (it *Item) ReplaceAcceptance(text, actor string) {
+	it.Body = mdfile.ReplaceSection(it.Body, "Acceptance", strings.TrimSpace(text), SectionOrder)
+	it.appendLog("acceptance-set", actor, "", "Acceptance section replaced")
+}

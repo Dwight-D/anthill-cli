@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/Dwight-D/anthill-cli/internal/backlog"
+	"github.com/Dwight-D/anthill-cli/internal/mdfile"
 )
 
 // newBacklogCommand builds the `anthill backlog` group.
@@ -182,15 +184,41 @@ func parsePairs(pairs []string) ([][2]string, error) {
 }
 
 func (a *App) newBacklogSet() *cobra.Command {
+	var acceptance, acceptanceFile string
 	cmd := &cobra.Command{
 		Use:   "set <id> key=value...",
 		Short: "Mutate free frontmatter keys (workstream= moves the file)",
 		Long: "Free keys: title summary value source hint note priority disposition change-type risk verify workstream.\n" +
-			"status and dispatch move only through their verbs; stamps and claim fields are CLI-owned.",
+			"status and dispatch move only through their verbs; stamps and claim fields are CLI-owned.\n" +
+			"--acceptance <text> or --acceptance-file <path|-> replaces the body of the ## Acceptance section ('-' reads stdin); it may combine with key=value pairs.",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id := args[0]
-			if len(args) == 1 {
+			acceptanceSet := cmd.Flags().Changed("acceptance")
+			fileSet := cmd.Flags().Changed("acceptance-file")
+			if acceptanceSet && fileSet {
+				return validationErr("--acceptance and --acceptance-file are mutually exclusive")
+			}
+			newAcceptance := ""
+			if acceptanceSet {
+				newAcceptance = acceptance
+			} else if fileSet {
+				var data []byte
+				var rerr error
+				if acceptanceFile == "-" {
+					data, rerr = io.ReadAll(cmd.InOrStdin())
+				} else {
+					data, rerr = os.ReadFile(acceptanceFile)
+				}
+				if rerr != nil {
+					return validationErr("cannot read acceptance text: " + rerr.Error())
+				}
+				newAcceptance = string(data)
+			}
+			if (acceptanceSet || fileSet) && strings.TrimSpace(newAcceptance) == "" {
+				return validationErr("acceptance text must be non-empty")
+			}
+			if len(args) == 1 && !acceptanceSet && !fileSet {
 				return usageErr("no key=value pairs given")
 			}
 			pairs, err := parsePairs(args[1:])
@@ -230,6 +258,14 @@ func (a *App) newBacklogSet() *cobra.Command {
 					applied = append(applied, k+"="+v)
 				}
 			}
+			wasCRLF := false
+			if acceptanceSet || fileSet {
+				if raw, rerr := os.ReadFile(it.Path); rerr == nil {
+					wasCRLF = strings.Contains(string(raw), "\r\n")
+				}
+				it.ReplaceAcceptance(newAcceptance, backlog.ResolveActor(""))
+				applied = append(applied, "acceptance")
+			}
 			moved := false
 			if moveTo != "" && moveTo != it.Workstream {
 				if err := store.Reassign(it, moveTo, ""); err != nil {
@@ -238,6 +274,18 @@ func (a *App) newBacklogSet() *cobra.Command {
 				moved = true
 			} else if err := store.Save(it); err != nil {
 				return wrapStoreErr(err)
+			}
+			if wasCRLF {
+				// Keep the file's CRLF line endings after the LF-normalized save.
+				raw, rerr := os.ReadFile(it.Path)
+				if rerr != nil {
+					return wrapStoreErr(rerr)
+				}
+				text := strings.ReplaceAll(string(raw), "\r\n", "\n")
+				text = strings.ReplaceAll(text, "\n", "\r\n")
+				if werr := mdfile.WriteAtomic(it.Path, []byte(text)); werr != nil {
+					return wrapStoreErr(werr)
+				}
 			}
 			renamed := false
 			if titleChanged {
@@ -265,6 +313,8 @@ func (a *App) newBacklogSet() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&acceptance, "acceptance", "", "replace the ## Acceptance section body with this text")
+	cmd.Flags().StringVar(&acceptanceFile, "acceptance-file", "", "replace the ## Acceptance section body with this file's text ('-' reads stdin)")
 	return cmd
 }
 
