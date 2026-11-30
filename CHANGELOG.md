@@ -4,6 +4,14 @@ Release notes for the Anthill CLI. Newest first.
 
 ## Unreleased
 
+### Changed — embedded template at anthill-fw a5a108d
+
+The delegate skill covers placement (current / branch / worktree, prepared by
+the controller), controller-run delivery, re-entry by slot clearing, follow-up
+filing and escalate-gate authority; the task-loop bindings template gains
+per-recipe `Arguments` / `Preflight` / `Output` and `Path-bound` fields; the
+backlog README states that item files keep their creation slug.
+
 ### Added — `work --json` reports absolute paths (ANT-39)
 
 `backlog work <id> --json` adds `root` (absolute installation root) and, per

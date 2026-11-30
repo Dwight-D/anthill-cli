@@ -34,8 +34,11 @@ over any held claim; it needs no `--force`. These checks are the controller's:
 - Ready, or the user's mission is the greenlight for it.
 - An item in `validation` is relaunched only after `close --reject`; one in
   `done` only on the user's word.
-- `.anthill/task-loop/bindings.md` exists and has a recipe for every tested
-  mode the item's `verify` names.
+- `.anthill/task-loop/bindings.md` exists, is filled (no template
+  placeholders or quote block left) and has a recipe for every tested mode the
+  item's `verify` names. A project without it derives it first, in the
+  task-loop bindings step of `INSTALLATION.md` (Step 3, derivation session); an
+  unfilled template stalls the first run.
 
 ## 2. Prepare the work directory
 
@@ -44,7 +47,10 @@ over any held claim; it needs no `--force`. These checks are the controller's:
   in the work directory.
 - An existing spec or investigation →
   `anthill backlog attach <KEY> spec|research|context <path>`.
-- A one-paragraph steer → write `instructions.md` in the work directory.
+- A one-paragraph steer → write `instructions.md` in the work directory;
+  every role reads it when its slot is filled.
+- A lean spec-writer reads project skills as documents: name each one to read
+  in `requirements.md` or `instructions.md`.
 
 ## 3. Choose a preset
 
@@ -54,6 +60,10 @@ over any held claim; it needs no `--force`. These checks are the controller's:
 | Requirements settled, design not | `spec` |
 | Open questions to discuss first | `research` |
 | The user asked for an unattended end-to-end run | `full` |
+
+The `spec` and `research` presets write only the work directory and switch no
+branch: they need no placement and may run beside a build run on the same
+repo.
 
 Gate overrides only when the user asked or granted it (e.g. `gates.spec:
 'agent'` on `build` to have a brief spec reviewed).
@@ -85,27 +95,91 @@ empty value blocks the launch with `bad args`.
 Set `models` or `efforts` only on the user's instruction or a standing
 preference recorded in the agenda; otherwise launch with the defaults.
 
+## Placement
+
+`placement` says where the run commits. The controller prepares it before
+launch, and the run only verifies it. Omitted, it means `{ mode: 'current' }`.
+
+- `current` `{ mode: 'current', checkout }`: commit on the branch the item's
+  repo has checked out.
+- `branch` `{ mode: 'branch', name, checkout }`: the controller creates and
+  checks out `name` in the item's repo before launch.
+
+In `current` and `branch` the controller sets `checkout` to the absolute
+directory of the item's repo (no `'`). Roles verify the branch with
+`git -C '<checkout>' branch --show-current`; without it they check the
+session's working directory, which can be another repo.
+- `worktree` `{ mode: 'worktree', name, path }`: the controller creates the git
+  worktree with an absolute `path`
+  (`git -C '<repo>' worktree add -b <name> '<path>' <base>`, without `-b` when
+  the branch exists; a worktree already listed at `path` on `<name>` is
+  reused; a `path` that exists on another branch is not launched). The default
+  path is `<ROOT>/.anthill/worktrees/<name>`, which `.anthill/worktrees/`
+  ignores.
+
+Worktree mode is for runs that reach implement (`build`, `full`, `until`
+implement or end) while another run works on the same repo. The `spec` and
+`research` presets stop before implement, ignore placement and need none.
+
+Worktree mode is not available when `.anthill/task-loop/bindings.md` marks the
+item's build gate, test compile gate or a needed recipe `Path-bound:`. The plan
+blocks with `worktree placement: …`; use `current` or `branch` instead. Leases
+in `.anthill/resources.md` apply in every placement.
+
+The loop never removes a worktree. On `blocked`, `escalate` or `review` the
+controller keeps the worktree and the branch, and relaunches with the same
+placement.
+
+## Choosing and preparing a placement
+
+Before a launch that reaches implement, choose the placement and prepare it:
+
+- `current`: confirm the item's repo has the intended branch checked out.
+- `branch`: create and check out `name` in the item's repo.
+- `worktree`: create the worktree as described above.
+
+The bindings' branch section may name a default placement; use it unless the
+user or the item says otherwise. After `close --done`, merge or switch back as
+the wrap-up in section 5 describes.
+
 ## 4. Launch
 
 Call the Workflow tool with name `anthill-claude:task-loop` and
-`args: { key, preset, …overrides }` as a JSON object. Record the run on the
-task board row with the key. One launch per item; several items may run
-concurrently only on separate checkouts or when their territories do not
-overlap (stages on one checkout share it).
+`args: { key, preset, placement, …overrides }` as a JSON object. Record the run
+on the task board row with the key. One launch per item. Concurrent build runs
+on one repo use one worktree each; other concurrent items need separate
+checkouts or territories that do not overlap (stages on one checkout share
+it).
 
 ## 5. Handle the outcome
 
 One completion notification arrives per run. First run every argv in
 `controllerCommands`, in order (they record the block, review or escalated
-stage the run ended on); then:
+stage the run ended on, or, for `delivered`, the `deliver` stage and the
+`anthill backlog deliver` call carrying the run's `evidence.md`); a deliver
+command that fails leaves the item un-delivered: diagnose it like a `blocked`
+outcome. Then:
 
-- `delivered` — `anthill backlog show <KEY>`; verify `## Evidence` against
+- `delivered` — the deliver commands have run; `anthill backlog show <KEY>`; verify `## Evidence` against
   `## Acceptance` and `verify`. On the tested path the evidence contains the
   test-runner's `Test results` section with `Result: pass`; evidence that
   only the implementer produced does not close a tested item. Then
   `close --done`, or `close --reject "<what is missing>"`, clear the slots to
   redo (`anthill backlog work <KEY> --clear test-report` …), write the reason
-  into `instructions.md`, and relaunch `build`.
+  into `instructions.md`, and relaunch `build`. After `close --done`, wrap up
+  the placement:
+  - `current`: nothing to merge.
+  - `branch`: merge `name` in the main checkout, then switch the main checkout
+    back.
+  - `worktree`, in the main checkout (`REPO`): run
+    `git merge-base --is-ancestor main <name>`. Exit 0: merge. Otherwise merge
+    with `--no-commit`, re-run the build gate and the item's test recipe on the
+    merged result, and commit only when both pass; on a conflict or a failure,
+    `git merge --abort`, keep the worktree and report it. Then run
+    `git -C '<repo>' worktree remove '<path>'`, with `--force` only after
+    inspecting the leftover changes. Delete the branch (`git branch -d <name>`)
+    only when the user's instruction covers branch deletion.
+  - Abandoning a run removes its worktree by the same rules.
 - `review` — read `reviewFile`. Summarise it to the user with a
   recommendation, pointing at the file. Apply the user's changes to the file.
   Relaunch (typically `build` after a spec review, `spec` after a research
@@ -123,16 +197,41 @@ stage the run ended on); then:
   while it waits; on the answer apply it (write it to
   `instructions.md`, edit `spec.md`, clear slots as needed), relaunch.
 
+### Re-entry
+
+To redo a stage: `anthill backlog work <KEY> --clear <slot>` for each slot to
+redo, write the steer in `instructions.md` (every role reads it), then
+relaunch. This holds for every outcome, `blocked` included.
+
+### Follow-ups
+
+On any outcome, file each entry of the run's `followups` with
+`anthill backlog new` (title and value).
+
+### Escalate gates
+
+Routing, environment and classification questions (which branch, which
+resource, which path an item takes) are the controller's to answer. Product
+and design questions go up to the user.
+
+### Reading specs
+
+A full spec is a short core followed by one section per wave. Review it headings first and
+read selectively; read a whole section only where the review needs it.
+
 ## 6. Never
 
 Hand-write an implementation brief for an item the loop can carry; edit
 `api.md`, `tests.md`, `test-report.md` or `evidence.md`; deliver on the
-loop's behalf; relaunch past an escalate gate without the user's say-so or a
-recorded grant.
+loop's behalf (the run's `controllerCommands` carry the only deliver); relaunch past an escalate gate on a product or design question without the
+user's say-so or a recorded grant; remove a worktree with `--force` without inspecting it;
+delete a run's branch without the user's instruction covering it.
 
 ## Trivial path
 
 An item whose `verify` calls for no tests (`none`, `build`, `manual`) is
-implemented and delivered by the implementer with the build gate as evidence.
+implemented by the implementer, who supplies `evidence.md` (the build gate and
+the acceptance checks); the run's deliver command, run by the controller,
+delivers it.
 The controller does not waive testing for an item whose `verify` calls for
 tests, and no launch argument can.

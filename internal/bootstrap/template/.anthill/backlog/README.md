@@ -31,6 +31,10 @@ obvious duplicate on the same subsystem.
 Everything else — workstream definitions and triage profiles
 (`workstreams.md`), schema/commands (`bindings.md`) — is read by the
 `triage`, `dispatch`, and `expedite` skills; submitters can ignore it.
+Item files keep the slug from their creation: a later title change does not
+rename the file. The CLI moves items between directories (triage, close,
+discard) and stages nothing; commit the moves with
+`git add -A .anthill/backlog`, which git records as renames.
 Finished items are archived in `done/`; discarded ones in `discarded/`.
 
 **Scope:** items here improve or produce this project's work. If it fits
