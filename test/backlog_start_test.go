@@ -196,7 +196,7 @@ func TestStartPlacementCurrentAndBranch(t *testing.T) {
 func TestStartPlacementWorktree(t *testing.T) {
 	root := mkTree(t)
 	writeAtStatus(t, root, 1, "live", "in-progress")
-	repo, _ := commitRepo(t)
+	repo, mainBranch := commitRepo(t)
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitC(t, repo, "worktree", "add", "-b", "task-loop-ANT-1", wt)
 
@@ -226,7 +226,7 @@ func TestStartPlacementWorktree(t *testing.T) {
 		t.Fatalf("wrong-branch reason = %q", reason)
 	}
 
-	pl = placementOf(t, startJSON(t, root, 1, "--placement", "worktree", "--branch", "task-loop-ANT-1", "--worktree", repo))
+	pl = placementOf(t, startJSON(t, root, 1, "--placement", "worktree", "--branch", mainBranch, "--worktree", repo))
 	if pl["ok"] != false {
 		t.Fatalf("main checkout placement = %v", pl)
 	}

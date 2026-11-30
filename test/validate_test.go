@@ -247,7 +247,7 @@ func TestValidateRequiresSchemaStamp(t *testing.T) {
 			writeItem(t, root, "intake", 1, "old", withField(newFields("Old"), "status", "idea"), "")
 			r := runIn(t, root, "backlog", "validate")
 			wantExit(t, r, 6)
-			wantContains(t, r.stderr, "not on schema 4", "validate stderr")
+			wantContains(t, r.stderr, "not on schema 5", "validate stderr")
 			wantContains(t, r.stderr, "anthill backlog migrate", "validate stderr")
 			wantExit(t, runIn(t, root, "validate"), 6)
 			r = runIn(t, root, "doctor")
@@ -279,8 +279,8 @@ func TestNewOnFreshTreeStampsSchema(t *testing.T) {
 	wantExit(t, r, 0)
 	wantContains(t, r.stdout, "TST-1", "new stdout")
 	fm := readFrontmatter(t, filepath.Join(backlogDir(root), "workstreams.md"))
-	if fm["schema"] != "4" || fm["key-prefix"] != "TST" {
-		t.Fatalf("init did not fill schema 4 + key-prefix: %v", fm)
+	if fm["schema"] != "5" || fm["key-prefix"] != "TST" {
+		t.Fatalf("init did not fill schema 5 + key-prefix: %v", fm)
 	}
 	wantExit(t, runIn(t, root, "backlog", "validate"), 0)
 }
