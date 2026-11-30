@@ -4,6 +4,12 @@ Release notes for the Anthill CLI. Newest first.
 
 ## Unreleased
 
+### Changed — `set title=` keeps the item filename (ANT-34)
+
+`backlog set title=…` rewrites the frontmatter title in place. The file keeps
+its creation slug (`NNNN-<slug>.md`); the key identifies the item. No `rename`
+Log line is written and `renamed …` is no longer printed.
+
 ### Changed — illegal enum values name the legal set (ANT-33)
 
 Exit-3 rejections from `backlog set`, `triage` and `new` now read
@@ -140,7 +146,7 @@ Items are identified by a key `PREFIX-N` (`ANT-74`) per
   (highest number in any item dir or the `sequence` high-water mark, plus
   one) with an exclusive file create, so concurrent `new` calls never share
   a number and removed/pruned numbers are never reused. Files are
-  `NNNN-<slug>.md`; the slug tail is cosmetic and follows `set title=`.
+  `NNNN-<slug>.md`; the slug tail is fixed at creation.
 - **Resolution.** Every `<id>` argument (`show`, `set`, `claim`, …,
   `session link --item`, `session list --item`, `escalation raise --item`)
   accepts the key case-insensitively (`ant-74`), the bare number (`74`), or

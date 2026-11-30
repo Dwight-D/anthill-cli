@@ -60,7 +60,7 @@ func TestSetWorkstreamOnIntakeRefused(t *testing.T) {
 }
 
 // TestSetTitleEditKeepsId confirms a title edit does NOT change the id (the
-// number): the slug tail follows the title, the item stays number 1.
+// number): the slug tail stays as created, the item stays number 1.
 func TestSetTitleEditKeepsId(t *testing.T) {
 	root := mkTree(t)
 	writeItem(t, root, "cli", 1, "original-id", readyFields("Original title", "cli"), "body")
@@ -81,26 +81,45 @@ func TestSetTitleEditKeepsId(t *testing.T) {
 	}
 }
 
-// TestSetTitleRenamesFile covers `set title=`: the file is renamed to
-// NNNN-<new-slug>.md in place (same number, same dir), the frontmatter title
-// is updated, and the rename is logged.
-func TestSetTitleRenamesFile(t *testing.T) {
+// TestSetTitleKeepsFilename covers `set title=`: the frontmatter title is
+// rewritten in place, the filename keeps its creation slug, no rename is
+// logged, and the item still resolves by key with a mismatched slug.
+func TestSetTitleKeepsFilename(t *testing.T) {
 	root := mkTree(t)
 	writeItem(t, root, "intake", 1, "old-title", newFields("Old title"), "body")
 	oldPath := itemPath(root, "intake", 1, "old-title")
 	wantExit(t, runIn(t, root, "backlog", "set", key(1), "title=Brand new title"), 0)
 
 	path := findItemPath(t, root, "intake", 1)
-	if filepath.Base(path) != "0001-brand-new-title.md" {
-		t.Fatalf("after title edit item 1 is at %q, want 0001-brand-new-title.md", path)
+	if filepath.Base(path) != "0001-old-title.md" {
+		t.Fatalf("after title edit item 1 is at %q, want 0001-old-title.md", path)
 	}
-	wantFileGone(t, oldPath)
+	wantFilePresent(t, oldPath)
+	wantFileGone(t, itemPath(root, "intake", 1, "brand-new-title"))
 	if fm := readFrontmatter(t, path); fm["title"] != "Brand new title" {
 		t.Fatalf("title = %q, want Brand new title", fm["title"])
 	}
-	body := readAll(t, path)
-	wantContains(t, body, "## Log", "renamed item body")
-	wantContains(t, body, "rename 0001-old-title.md → 0001-brand-new-title.md", "Log after rename")
+	if strings.Contains(readAll(t, path), "rename ") {
+		t.Fatal("title edit must not write a rename Log line")
+	}
+
+	r := runIn(t, root, "--json", "backlog", "show", key(1))
+	wantExit(t, r, 0)
+	if obj := jsonObj(t, r.stdout); obj["id"] != key(1) || obj["title"] != "Brand new title" {
+		t.Fatalf("show after retitle = id %v title %v", obj["id"], obj["title"])
+	}
+}
+
+// TestSetTitleMismatchedSlugValidates confirms a slug that no longer matches
+// the title is not reported by validate.
+func TestSetTitleMismatchedSlugValidates(t *testing.T) {
+	root := mkTree(t)
+	writeItem(t, root, "cli", 1, "old-title", readyFields("Old title", "cli"), "body")
+	wantExit(t, runIn(t, root, "backlog", "set", key(1), "title=Brand new title"), 0)
+	r := runIn(t, root, "backlog", "validate")
+	if strings.Contains(r.stdout, "filename-form") || strings.Contains(r.stderr, "filename-form") {
+		t.Fatalf("validate flagged a slug/title mismatch: %q %q", r.stdout, r.stderr)
+	}
 }
 
 // TestSetValueEditable confirms value is editable via set.

@@ -340,8 +340,8 @@ half-file.
 The item id is a **key** `<PREFIX>-N` (`ANT-74`): the installation's
 `key-prefix` from `.anthill/backlog/workstreams.md` and a number allocated
 sequentially per installation and never reused. The file is
-`NNNN-<slug>.md`, the slug being the cosmetic kebab tail of the title (≤40
-chars, follows a title edit). Every verb accepts the key (case-insensitive),
+`NNNN-<slug>.md`, the slug being the kebab tail of the title at creation (≤40
+chars), fixed for the item's life. Every verb accepts the key (case-insensitive),
 the bare number, or the `former-id` of a migrated item, and always prints the
 canonical key. Allocation (scan + `sequence` + exclusive create), resolution,
 `renumber`, and the validate rules are the contract of
@@ -522,8 +522,8 @@ silently deciding:
    title. Accept that drift, or forbid title edits? **Recommendation: allow
    edits, accept drift** — the id is an opaque handle once assigned.
     **Answer**: Allow edits, accept drift. (Under the key scheme the id is
-    `ANT-N` and cannot drift; a title edit renames only the cosmetic slug tail
-    of the filename — `ITEM_KEYS_SPEC.md` §2.1.)
+    `ANT-N` and cannot drift; a title edit rewrites the frontmatter title and
+    leaves the filename unchanged — `ITEM_KEYS_SPEC.md` §2.1.)
 8. **`escalation` command group scope.** The escalate skill has controllers
    hand-authoring records today. Do you want the CLI to own escalation
    frontmatter (this spec's position — one schema owner for both backlog and

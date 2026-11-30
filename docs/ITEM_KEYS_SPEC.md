@@ -60,11 +60,11 @@ positive integer with no padding. Examples: `ANT-74`, `BH-3`.
 - Filename: `NNNN-<slug>.md`. `NNNN` is the number zero-padded to at least
   four digits (`0074`, `0100`, `12345`). `<slug>` is the title slug of today's
   `Slug()` (lowercase kebab, ≤ 40 characters after truncation at a dash
-  boundary), cosmetic only; an empty slug writes `NNNN-item.md`.
+  boundary), fixed at creation; an empty slug writes `NNNN-item.md`.
 - The id is parsed from the filename: the leading digits give the number;
   the prefix comes from `workstreams.md`. The slug tail is ignored on read.
-  `set title=…` renames the file to the new slug (same number) and appends a
-  Log line; nothing else references the tail.
+  `set title=…` rewrites the frontmatter title in place; the filename keeps
+  its creation slug and nothing else references the tail.
 - A file in an item directory that does not match `^\d{4,}-[a-z0-9-]+\.md$`
   is a validate `stray-file` violation (as a non-`.md` file is today).
 - `sequence` is a plain text file holding one integer and a newline. It is
@@ -191,8 +191,8 @@ Consumer action after upgrading the CLI: `anthill backlog migrate
   number and a slug and write `NNNN-<slug>.md`; `mkTree` writes `schema: 3`
   and `key-prefix: ANT`. `new` allocates `ANT-1`, `ANT-2`; after
   `close --remove ANT-2` the next is `ANT-3` (sequence); `show 2`,
-  `show ant-2`, `show <former-id>` all resolve; `set title=` renames the
-  file; `renumber` moves and rewrites a ledger record and an escalation;
+  `show ant-2`, `show <former-id>` all resolve; `set title=` keeps the
+  file path; `renumber` moves and rewrites a ledger record and an escalation;
   parallel allocation: 8 goroutines (or 8 concurrent `new` processes)
   produce 8 distinct keys; migrate fixture `test/testdata/migrate-v2/`
   built from this installation's schema-2 items (copy them from
