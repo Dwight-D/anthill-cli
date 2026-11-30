@@ -4,6 +4,11 @@ Release notes for the Anthill CLI. Newest first.
 
 ## Unreleased
 
+### Added — `work --json` reports absolute paths (ANT-39)
+
+`backlog work <id> --json` adds `root` (absolute installation root) and, per
+slot with a path, `abs-path`. Existing fields are unchanged.
+
 ### Changed — `set title=` keeps the item filename (ANT-34)
 
 `backlog set title=…` rewrites the frontmatter title in place. The file keeps

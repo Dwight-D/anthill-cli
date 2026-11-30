@@ -426,9 +426,9 @@ item still reads). `--init` creates the directory and `work/.gitignore`.
 {
   "id": "ANT-11", "status": "in-progress", "stage": "spec-review",
   "claimed-by": "task-loop:ANT-11", "verify": "go test ./...",
-  "dir": ".anthill/backlog/work/ANT-11", "exists": true,
+  "dir": ".anthill/backlog/work/ANT-11", "root": "/abs/installation/root", "exists": true,
   "slots": {
-    "instructions": { "filled": true,  "kind": "file",     "path": ".anthill/backlog/work/ANT-11/instructions.md" },
+    "instructions": { "filled": true,  "kind": "file",     "path": ".anthill/backlog/work/ANT-11/instructions.md", "abs-path": "/abs/installation/root/.anthill/backlog/work/ANT-11/instructions.md" },
     "spec":         { "filled": true,  "kind": "attached", "path": "docs/specs/spec-task-loop.md" },
     "test-report":  { "filled": false, "kind": "empty",    "path": "", "result": "none" }
   },
@@ -443,7 +443,9 @@ each `broken` or `conflict` slot adds a line to `problems`. A `.md` of zero
 bytes or whitespace only is `empty`. `test-report.result` is the first
 `Result: pass|fail|error` line of the report, `unknown` when the slot is
 filled but has none, `none` when empty. `stage`, `claimed-by` and `verify`
-are empty strings when unset. Paths are root-relative with forward slashes.
+are empty strings when unset. `path` and `dir` are root-relative with forward slashes. `root` is the
+absolute installation root and `abs-path` the absolute path of a filled
+slot (native separators; omitted for an empty slot).
 Human output is one line per slot (`<slot> <kind> <path>`) then `stage`.
 
 ### 6.6 Health and migration

@@ -74,6 +74,8 @@ type SlotInfo struct {
 	Filled bool   `json:"filled"`
 	Kind   string `json:"kind"`
 	Path   string `json:"path"`
+	// Abs is the absolute path with native separators, omitted when empty.
+	Abs    string `json:"abs-path,omitempty"`
 	Result string `json:"result,omitempty"`
 }
 
@@ -111,6 +113,7 @@ type WorkView struct {
 	ClaimedBy string   `json:"claimed-by"`
 	Verify    string   `json:"verify"`
 	Dir       string   `json:"dir"`
+	Root      string   `json:"root"`
 	Exists    bool     `json:"exists"`
 	Slots     SlotMap  `json:"slots"`
 	Problems  []string `json:"problems"`
@@ -225,18 +228,29 @@ func (s *Store) resolveSlot(dir, slot string) (info SlotInfo, problem string) {
 	return info, problem
 }
 
+// absPath returns p as a clean absolute path with native separators.
+func (s *Store) absPath(p string) string {
+	if a, err := filepath.Abs(p); err == nil {
+		return a
+	}
+	return filepath.Clean(p)
+}
+
 // ResolveWork reports the item's work directory and every slot.
 func (s *Store) ResolveWork(it *Item) *WorkView {
 	dir := s.WorkDirPath(it)
 	v := &WorkView{
 		ID: it.ID, Status: it.Status, Stage: it.Stage, ClaimedBy: it.ClaimedBy, Verify: it.Verify,
-		Dir: s.rel(dir), Slots: SlotMap{}, Problems: []string{},
+		Dir: s.rel(dir), Root: s.absPath(s.root), Slots: SlotMap{}, Problems: []string{},
 	}
 	if info, err := os.Stat(dir); err == nil && info.IsDir() {
 		v.Exists = true
 	}
 	for _, slot := range Slots {
 		info, problem := s.resolveSlot(dir, slot)
+		if info.Path != "" {
+			info.Abs = s.absPath(filepath.Join(s.root, filepath.FromSlash(info.Path)))
+		}
 		v.Slots[slot] = info
 		if problem != "" {
 			v.Problems = append(v.Problems, problem)
