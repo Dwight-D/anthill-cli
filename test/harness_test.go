@@ -157,7 +157,7 @@ func mkTree(t *testing.T) string {
 	writeRaw(t, filepath.Join(base, "backlog", "CHANGELOG.md"), "# Changelog\n")
 	writeRaw(t, filepath.Join(base, "escalations", "LOG.md"), "# Escalation log\n")
 	writeRaw(t, filepath.Join(base, "backlog", "workstreams.md"),
-		"---\nschema: 4\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\nnever-implicit:\n---\n\n# Workstreams\n")
+		"---\nschema: 5\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\nnever-implicit:\n---\n\n# Workstreams\n")
 	return root
 }
 

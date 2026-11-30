@@ -185,7 +185,7 @@ func TestNewRefusesUnmigratedTree(t *testing.T) {
 
 	root = mkTree(t)
 	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
-		"---\nschema: 4\nkey-prefix: <PREFIX>   # 2-5 uppercase letters; anthill init fills it\nsweep-order: bugs, cli, dev, process\n---\n")
+		"---\nschema: 5\nkey-prefix: <PREFIX>   # 2-5 uppercase letters; anthill init fills it\nsweep-order: bugs, cli, dev, process\n---\n")
 	r = runIn(t, root, "backlog", "new", "--title", "x", "--value", "v")
 	wantExit(t, r, 6)
 	wantContains(t, r.stderr, "key-prefix: XXX", "placeholder counts as missing")

@@ -102,7 +102,7 @@ func TestMigrateRealItems(t *testing.T) {
 	wantExit(t, r, 0)
 	wantContains(t, r.stdout, "skipped ", "migrate reports the frontmatter-less file")
 	ws := readAll(t, filepath.Join(backlogDir(root), "workstreams.md"))
-	wantContains(t, ws, "schema: 4", "schema stamp")
+	wantContains(t, ws, "schema: 5", "schema stamp")
 	wantContains(t, ws, "key-prefix: ANT", "prefix stamp")
 	// The skipped file is untouched (and keeps its slug name).
 	skipped := filepath.Join(backlogDir(root), "intake", "anthill-claude-language-sanitization-mod-to-defus.md")
@@ -201,7 +201,7 @@ func TestMigrateSchema2ToKeys(t *testing.T) {
 	}
 	wantContains(t, r.stdout, "rewrite sessions/abcd1234-sess.json: item framework-item-keys-ant-74-in-skills-templates → TST-9", "ledger rewrite listed")
 	wantContains(t, r.stdout, "rewrite escalations/2026-11-17-should-panels-wrap.md: item tui-text-wrap-in-panels → TST-4", "escalation rewrite listed")
-	wantContains(t, r.stderr, "would stamp schema: 4, key-prefix: TST", "stamps announced")
+	wantContains(t, r.stderr, "would stamp schema: 5, key-prefix: TST", "stamps announced")
 	for p, c := range before {
 		if readAll(t, p) != c {
 			t.Fatalf("--dry-run modified %s", p)
@@ -215,7 +215,7 @@ func TestMigrateSchema2ToKeys(t *testing.T) {
 	wantExit(t, runIn(t, root, "backlog", "migrate", "--key-prefix", "ZZZ"), 2)
 
 	ws := readAll(t, filepath.Join(backlogDir(root), "workstreams.md"))
-	wantContains(t, ws, "schema: 4", "schema stamp")
+	wantContains(t, ws, "schema: 5", "schema stamp")
 	wantContains(t, ws, "key-prefix: TST", "prefix stamp")
 	if got := strings.TrimSpace(readAll(t, filepath.Join(backlogDir(root), "sequence"))); got != "9" {
 		t.Fatalf("sequence = %q, want 9", got)
@@ -455,7 +455,7 @@ func v3Tree(t *testing.T) string {
 }
 
 // TestMigrateV3ToV4 covers spec §5.9: a schema-3 tree is refused until
-// migrated; migrate stamps schema 4 without touching any item file; a second
+// migrated; migrate stamps the current schema (5) without touching any item file; a second
 // run changes nothing.
 func TestMigrateV3ToV4(t *testing.T) {
 	root := v3Tree(t)
@@ -467,8 +467,8 @@ func TestMigrateV3ToV4(t *testing.T) {
 
 	r = runIn(t, root, "backlog", "migrate")
 	wantExit(t, r, 0)
-	wantContains(t, r.stderr, "schema: 4", "stamp announced")
-	wantContains(t, readAll(t, filepath.Join(backlogDir(root), "workstreams.md")), "schema: 4", "schema stamp")
+	wantContains(t, r.stderr, "schema: 5", "stamp announced")
+	wantContains(t, readAll(t, filepath.Join(backlogDir(root), "workstreams.md")), "schema: 5", "schema stamp")
 	if readAll(t, item) != before {
 		t.Fatal("v3 to v4 migration must not change item files")
 	}

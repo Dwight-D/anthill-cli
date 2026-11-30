@@ -101,7 +101,7 @@ func mustRename(t *testing.T, from, to string) {
 func TestValidateListsEveryViolation(t *testing.T) {
 	root := scaffoldFresh(t)
 	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
-		"---\nschema: 4\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\n---\n")
+		"---\nschema: 5\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\n---\n")
 	for _, d := range []string{"cli", "dev", "process", "bugs"} {
 		if err := os.MkdirAll(filepath.Join(backlogDir(root), d), 0o755); err != nil {
 			t.Fatal(err)
@@ -189,7 +189,7 @@ func TestValidateFilenameForm(t *testing.T) {
 func TestValidateKeyPrefixMissing(t *testing.T) {
 	root := mkTree(t)
 	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
-		"---\nschema: 4\nsweep-order: bugs, cli, dev, process\n---\n")
+		"---\nschema: 5\nsweep-order: bugs, cli, dev, process\n---\n")
 	writeItem(t, root, "cli", 1, "no-prefix", readyFields("No prefix", "cli"), "body")
 
 	r := runIn(t, root, "backlog", "validate")
@@ -202,7 +202,7 @@ func TestValidateKeyPrefixMissing(t *testing.T) {
 func TestValidateStrictPromotesWarnings(t *testing.T) {
 	root := mkTree(t)
 	writeRaw(t, filepath.Join(backlogDir(root), "workstreams.md"),
-		"---\nschema: 4\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\nchange-types: doc\n---\n")
+		"---\nschema: 5\nkey-prefix: "+testPrefix+"\nsweep-order: bugs, cli, dev, process\nchange-types: doc\n---\n")
 	writeItem(t, root, "cli", 1, "odd", readyFields("Odd", "cli"), "")
 	r := runIn(t, root, "backlog", "validate")
 	wantExit(t, r, 0)
@@ -234,7 +234,7 @@ func TestValidateStageCoherenceWarns(t *testing.T) {
 }
 
 // TestValidateRequiresSchemaStamp covers the migration gate: a tree with items
-// but no `schema: 4` stamp (unstamped, or stamped 2) is refused (exit 6) with
+// but no `schema: 5` stamp (unstamped, or stamped 2) is refused (exit 6) with
 // a pointer to migrate, and doctor fails backlog-valid with the same pointer.
 func TestValidateRequiresSchemaStamp(t *testing.T) {
 	for name, fm := range map[string]string{
@@ -265,7 +265,7 @@ func TestValidateTopLevelAlias(t *testing.T) {
 }
 
 // TestNewOnFreshTreeStampsSchema covers the scaffold rule: the template ships
-// `schema: 4` with a `<PREFIX>` placeholder for key-prefix, so an empty tree
+// `schema: 5` with a `<PREFIX>` placeholder for key-prefix, so an empty tree
 // validates, `new` refuses until a prefix is set, and `init --force` fills
 // the placeholder in place; the first `new` then allocates under it.
 func TestNewOnFreshTreeStampsSchema(t *testing.T) {
@@ -302,8 +302,8 @@ func TestValidateWorkDirectory(t *testing.T) {
 		t.Fatalf("work/ must not be reported as stray: %s", r.stdout)
 	}
 
-	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/spec.attach", "docs/s.md\n")
-	mkDoc(t, root, ".anthill/backlog/work/"+key(2)+"/research.attach", "docs/gone.md\n")
+	writeItem(t, root, "cli", 1, "w", withField(claimedFields("W", "cli"), "spec", "docs/s.md"), "")
+	writeItem(t, root, "cli", 2, "v", withField(readyFields("V", "cli"), "research", "docs/gone.md"), "")
 	r = runIn(t, root, "backlog", "validate")
 	wantExit(t, r, 3)
 	wantContains(t, r.stdout, key(1)+": slot-conflict: ", "validate stdout")

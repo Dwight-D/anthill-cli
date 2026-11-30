@@ -31,7 +31,7 @@ func fixtureRoot(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	write("workstreams.md", "---\nschema: 4\nkey-prefix: ANT\nsweep-order: cli, bugs\n---\n")
+	write("workstreams.md", "---\nschema: 5\nkey-prefix: ANT\nsweep-order: cli, bugs\n---\n")
 	write("intake/0001-idea-one.md", "---\ntitle: Idea one\nvalue: v\nstatus: new\ndispatch: proposed\ncreated-at: \"2026-11-01T00:00:00Z\"\n---\nIdea body.\n")
 	write("cli/0002-claimed-item.md", "---\nworkstream: cli\ntitle: Claimed item\nvalue: v\nstatus: validation\ndispatch: approved\nverify: go test\ncreated-at: \"2026-11-01T00:00:00Z\"\n---\n")
 	write("cli/0003-ready-item.md", "---\nworkstream: cli\ntitle: Ready item\nvalue: v\nstatus: triaged\ndispatch: approved\ndisposition: auto\nverify: go test\ncreated-at: \"2026-11-02T00:00:00Z\"\n---\n")

@@ -41,7 +41,7 @@ func nowFixture(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(dir, "workstreams.md"), "---\nschema: 4\nkey-prefix: ANT\nsweep-order: cli, bugs\n---\n")
+	write(filepath.Join(dir, "workstreams.md"), "---\nschema: 5\nkey-prefix: ANT\nsweep-order: cli, bugs\n---\n")
 	write(filepath.Join(dir, "cli/0001-working-item.md"), "---\nworkstream: cli\ntitle: Working item\nsummary: Doing the work\nvalue: v\nstatus: in-progress\ndispatch: approved\ndisposition: auto\nverify: go test\nclaimed-by: cli-worker\nsession: 0123456789abcdef\ncreated-at: \"2026-11-01T00:00:00Z\"\n---\n")
 	write(filepath.Join(dir, "cli/0002-review-item.md"), "---\nworkstream: cli\ntitle: Review item\nvalue: v\nstatus: validation\ndispatch: approved\ndisposition: auto\nverify: go test\nclaimed-by: w2\nsession: fedcba9876543210\ndelivered-at: \"2026-11-02T00:00:00Z\"\ncreated-at: \"2026-11-01T00:00:00Z\"\n---\n")
 	write(filepath.Join(dir, "cli/0003-ready-item.md"), "---\nworkstream: cli\ntitle: Ready item\nvalue: v\nstatus: triaged\ndispatch: approved\ndisposition: auto\nverify: go test\ncreated-at: \"2026-11-02T00:00:00Z\"\n---\n")
