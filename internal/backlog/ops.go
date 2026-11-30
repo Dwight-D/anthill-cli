@@ -97,6 +97,10 @@ func (it *Item) Field(key string) string {
 		return it.ClosedAt
 	case "former-id":
 		return it.FormerID
+	case "review-reason":
+		return it.ReviewReason()
+	case "review-file":
+		return it.ReviewFile
 	case "ready":
 		if it.Ready() {
 			return "true"
@@ -117,6 +121,7 @@ var FieldNames = []string{
 	"disposition", "priority", "reporter", "change-type", "risk", "verify",
 	"research", "spec", "test", "source", "hint", "note", "created-at", "triaged-at", "claimed-at",
 	"claimed-by", "session", "delivered-at", "closed-at", "former-id", "path", "ready", "active",
+	"review-reason", "review-file",
 }
 
 // IsFieldName reports whether key is a valid --fields name.

@@ -320,6 +320,32 @@ func (s *Store) ResolveWork(it *Item) *WorkView {
 	return v
 }
 
+// FillReview sets it.ReviewFile: the root-relative file a human reads for the
+// item's review reason. research-review and spec-review name the resolved
+// slot path; every other reason (and an unfilled slot) names the item file.
+// It does nothing for an item that needs no review.
+func (s *Store) FillReview(it *Item) {
+	it.ReviewFile = ""
+	reason := it.ReviewReason()
+	if reason == "" {
+		return
+	}
+	slot := ""
+	switch reason {
+	case StageResearchReview:
+		slot = SlotResearch
+	case StageSpecReview:
+		slot = SlotSpec
+	}
+	if slot != "" {
+		if info := s.ResolveWork(it).Slots[slot]; info.Filled && info.Path != "" {
+			it.ReviewFile = info.Path
+			return
+		}
+	}
+	it.ReviewFile = s.rel(s.absPath(it.Path))
+}
+
 // nextHistoryName returns the next free history/<slot>.<n>.md path.
 func nextHistoryName(dir, slot string) (string, error) {
 	hist := filepath.Join(dir, "history")

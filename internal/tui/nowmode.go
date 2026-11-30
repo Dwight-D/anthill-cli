@@ -16,16 +16,16 @@ const NowPollInterval = 2 * time.Second
 
 // NowMode is the live board of work in flight: one row per active item
 // (in-progress or validation) with its claimant, session, and liveness from
-// the sessions ledger; a block of validation items awaiting a controller; and
+// the sessions ledger; a "Needs review" block of every item waiting for a human (validation, blocked, research-review, spec-review, escalated) with reason and file; and
 // counts of ready / proposed / blocked items. It polls (Poller) and draws
 // single-pane (Board).
 type NowMode struct {
 	store    *backlog.Store
 	sessions *session.Store
 
-	items      []*backlog.Item            // active items, rank order
-	validation []*backlog.Item            // the validation subset, rank order
-	records    map[string]*session.Record // item id → its best ledger record
+	items   []*backlog.Item            // active items, rank order
+	review  []*backlog.Item            // every NeedsReview item, rank order
+	records map[string]*session.Record // item id → its best ledger record
 
 	ready, proposed, blocked int
 }
@@ -57,14 +57,15 @@ func (n *NowMode) Reload() error {
 		return err
 	}
 
-	n.items, n.validation = nil, nil
+	n.items, n.review = nil, nil
 	n.ready, n.proposed, n.blocked = 0, 0, 0
 	for _, it := range items {
-		if it.Active() {
+		if it.Active() && (it.Status == backlog.StatusValidation || !it.NeedsReview()) {
 			n.items = append(n.items, it)
 		}
-		if it.Status == backlog.StatusValidation {
-			n.validation = append(n.validation, it)
+		if it.NeedsReview() {
+			n.store.FillReview(it)
+			n.review = append(n.review, it)
 		}
 		if it.Ready() {
 			n.ready++
@@ -170,11 +171,14 @@ func (n *NowMode) BoardLines(width int) (top, bottom []string) {
 	pad := strings.Repeat(" ", lipgloss.Width(selectionMarker))
 	top = []string{pad + nowCols(width-len(pad), "ID", "SUMMARY", "STATUS", "CLAIMED-BY", "SESSION", "SEEN", "WORKSTREAM")}
 
-	bottom = []string{"", fmt.Sprintf("Awaiting a controller (validation): %d", len(n.validation))}
-	for _, it := range n.validation {
-		line := "  " + it.ID + " · " + orTitle(it) + " · " + dashIfEmpty(it.ClaimedBy)
-		if age := stampAge(it.DeliveredAt); age != "" {
-			line += " · delivered " + age + " ago"
+	bottom = []string{"", fmt.Sprintf("Needs review: %d", len(n.review))}
+	for _, it := range n.review {
+		line := "  " + it.ID + " · " + orTitle(it) + " · " + it.ReviewReason() + " · " + it.ReviewFile
+		if it.Status == backlog.StatusValidation {
+			line += " · " + dashIfEmpty(it.ClaimedBy)
+			if age := stampAge(it.DeliveredAt); age != "" {
+				line += " · delivered " + age + " ago"
+			}
 		}
 		bottom = append(bottom, line)
 	}

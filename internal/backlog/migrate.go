@@ -63,6 +63,8 @@ var migrateKnownKeys = func() map[string]bool {
 	delete(m, "path")
 	delete(m, "ready")
 	delete(m, "active")
+	delete(m, "review-reason")
+	delete(m, "review-file")
 	return m
 }()
 
