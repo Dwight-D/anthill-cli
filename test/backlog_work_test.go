@@ -290,3 +290,75 @@ func TestWorkTerminalAndMissing(t *testing.T) {
 		t.Fatal("read-only work must not create the directory")
 	}
 }
+
+// TestWorkJSONAbsolutePaths covers ANT-39: `root` is the absolute installation
+// root, filled slots carry an absolute `abs-path` that exists, empty slots omit
+// it, and the existing relative `dir` / `path` fields keep their values. The
+// result is the same when run from a different working directory.
+func TestWorkJSONAbsolutePaths(t *testing.T) {
+	root := mkTree(t)
+	workItem(t, root)
+	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/spec.md", "inline\n")
+	mkDoc(t, root, "docs/s.md", "attached\n")
+	mkDoc(t, root, ".anthill/backlog/work/"+key(1)+"/context.attach", "docs/s.md\n")
+
+	check := func(label string, obj map[string]any) {
+		t.Helper()
+		gotRoot, ok := obj["root"].(string)
+		if !ok || !filepath.IsAbs(gotRoot) {
+			t.Fatalf("%s: root = %v, want an absolute path", label, obj["root"])
+		}
+		wantInfo, err := os.Stat(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotInfo, err := os.Stat(gotRoot)
+		if err != nil || !os.SameFile(wantInfo, gotInfo) {
+			t.Fatalf("%s: root %q is not the installation root %q (err %v)", label, gotRoot, root, err)
+		}
+		if _, err := os.Stat(filepath.Join(gotRoot, ".anthill")); err != nil {
+			t.Fatalf("%s: root %q holds no .anthill/: %v", label, gotRoot, err)
+		}
+		if obj["dir"] != ".anthill/backlog/work/"+key(1) {
+			t.Fatalf("%s: dir = %v, want root-relative", label, obj["dir"])
+		}
+		for _, slot := range []string{"spec", "context"} {
+			s := slotOf(t, obj, slot)
+			abs, ok := s["abs-path"].(string)
+			if !ok || !filepath.IsAbs(abs) {
+				t.Fatalf("%s: slot %s abs-path = %v, want absolute", label, slot, s["abs-path"])
+			}
+			if abs != filepath.Clean(abs) {
+				t.Fatalf("%s: slot %s abs-path %q is not clean/native", label, slot, abs)
+			}
+			if _, err := os.Stat(abs); err != nil {
+				t.Fatalf("%s: slot %s abs-path %q does not exist: %v", label, slot, abs, err)
+			}
+		}
+		if p := slotOf(t, obj, "spec")["path"]; p != ".anthill/backlog/work/"+key(1)+"/spec.md" {
+			t.Fatalf("%s: spec path = %v, want root-relative unchanged", label, p)
+		}
+		if p := slotOf(t, obj, "context")["path"]; p != "docs/s.md" {
+			t.Fatalf("%s: context path = %v, want unchanged", label, p)
+		}
+		for _, slot := range []string{"instructions", "research", "api", "tests"} {
+			if _, has := slotOf(t, obj, slot)["abs-path"]; has {
+				t.Fatalf("%s: empty slot %s must omit abs-path", label, slot)
+			}
+		}
+	}
+
+	check("same cwd", workJSON(t, root, 1))
+
+	other := t.TempDir()
+	r := runInDir(t, other, "--root", root, "--json", "backlog", "work", key(1))
+	wantExit(t, r, 0)
+	check("other cwd", jsonObj(t, r.stdout))
+
+	// Text output carries no root / abs-path.
+	h := runIn(t, root, "backlog", "work", key(1))
+	wantExit(t, h, 0)
+	if strings.Contains(h.stdout, "abs-path") {
+		t.Fatalf("human output must not change:\n%s", h.stdout)
+	}
+}
