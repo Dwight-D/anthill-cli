@@ -1,5 +1,10 @@
 package backlog
 
+import (
+	"sort"
+	"strings"
+)
+
 // Enum value sets for the item frontmatter schema (BACKLOG_V2_SPEC.md §1.1),
 // owned by this CLI as the schema owner.
 //
@@ -105,6 +110,29 @@ func EnumValues(key string) map[string]bool {
 		return risks
 	}
 	return nil
+}
+
+// LegalValues returns the sorted legal values of an enum-typed key.
+func LegalValues(key string) []string {
+	var vals []string
+	for v := range EnumValues(key) {
+		vals = append(vals, v)
+	}
+	sort.Strings(vals)
+	return vals
+}
+
+// illegalEnum is the single formatter of the exit-3 illegal-value error: it
+// names the key, the rejected value and the full legal set.
+func illegalEnum(key, value string) error {
+	return invalid("illegal %s %q (legal: %s)", key, value, strings.Join(LegalValues(key), ", "))
+}
+
+// illegalWorkstream is the exit-3 error for a workstream outside the
+// installation's configured set.
+func (s *Store) illegalWorkstream(ws string) error {
+	list, _ := s.Workstreams()
+	return invalid("illegal workstream %q (legal: %s)", ws, strings.Join(list, ", "))
 }
 
 // settableKeys are the free frontmatter keys mutable via `backlog set` (§6.5).
