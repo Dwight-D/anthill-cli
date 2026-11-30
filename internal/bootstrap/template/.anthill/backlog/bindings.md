@@ -23,7 +23,7 @@ anthill backlog new --title "…" --value "…" --description "…" | --descript
 anthill backlog reporter <key> [--reporter …]   # re-resolve an untriaged item's reporter
 anthill session role [supervisor|worker|user] [--clear]   # mark this session's role; no argument prints the reporter a filing records
 anthill backlog show <key>
-anthill backlog list [--ready | --active | --untriaged | --all] [--status …] [--dispatch …] [--disposition …] [--reporter …] [--workstream …] [--sort rank|priority|age|updated|id] [--fields a,b,c]
+anthill backlog list [--ready | --active | --untriaged | --review | --all] [--status …] [--dispatch …] [--disposition …] [--reporter …] [--workstream …] [--sort rank|priority|age|updated|id] [--fields a,b,c]
 anthill backlog next [--workstream <ws>]
 anthill backlog triage <key> workstream=<ws> summary="…" change-type=… risk=… verify="…" disposition=… [priority=…]
 anthill backlog approve <key>…          # user-gated
@@ -32,7 +32,9 @@ anthill backlog unapprove <key>…
 anthill backlog claim <key> | --next [--workstream <ws>] [--by <handle>]
 anthill backlog stage <key> <stage> [--by <handle>] | <key> --clear   # in-progress items only
 anthill backlog attach <key> <slot> <path> [--replace] [--by <handle>] | <key> <slot> --detach
+anthill backlog plan <key> [--research none|needed] [--spec brief|full] [--test <mode>[,<mode>...]] [--plan-file <path>] [--acceptance-file <path>] [--clear <field>]... [--force] [--by <handle>] [--json]
 anthill backlog work <key> [--init] [--clear <slot>]... [--json]
+anthill backlog work <key> --start [--placement current|branch|worktree] [--branch <name>] [--checkout <dir>] [--worktree <path>] --json
 anthill backlog deliver <key> --by <handle> --evidence "…" [--evidence-file <file>]
 anthill backlog block <key> "<reason>"
 anthill backlog unblock <key> [--release]
@@ -78,6 +80,7 @@ anthill backlog close ant-74 --done "shipped"
 | `note` | free text, no machine semantics | anyone, via `set` |
 | `created-at` · `triaged-at` · `claimed-at` · `delivered-at` · `closed-at` | RFC3339 UTC stamps | CLI |
 | `stage` | the task loop's current stage on an `in-progress` (or blocked / validation) item: `plan` · `research` · `research-review` · `explore` · `spec` · `spec-review` · `implement` · `write-tests` · `run-tests` · `deliver` · `escalated`; absent otherwise | `anthill backlog stage` only |
+| `research` · `spec` · `test` | the item's plan: `research` `none` \| `needed` \| a path; `spec` `brief` \| `full` \| a path; `test` a list of test modes; an absent key is undecided | `anthill backlog plan`, `attach` (paths) |
 | `claimed-by` · `session` | claimant handle and harness session id | CLI on `claim` |
 | `former-id` | an additional id the item answers to in every verb; present only on items that `migrate` renumbered | CLI on `migrate` only |
 
@@ -91,7 +94,8 @@ refuses an agent's `new` without it and `validate` warns
 `description-missing` on an untriaged item that lacks it; triage builds it
 out into the self-contained brief a cold worker implements from),
 `## Acceptance` (what done looks like, expanding
-`verify`), `## Triage` (triage's reasoning and value verdict), `## Evidence`
+`verify`), `## Triage` (triage's reasoning and value verdict), `## Plan` (dated planning
+entries), `## Evidence`
 (appended by `deliver`), `## Log` (one line per transition, appended by the
 CLI).
 

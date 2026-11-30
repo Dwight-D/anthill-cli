@@ -18,6 +18,10 @@ Release notes for the Anthill CLI. Newest first.
 - `work --json` reports `plan` and `acceptance`. `work --start --json [--placement current|branch|worktree --branch --checkout --worktree]` is the task loop's preflight: it claims as `task-loop:<KEY>`, verifies the placement with read-only git and reads the bindings file; problems are data (exit 0).
 - Schema 5: `anthill backlog migrate` moves `spec.attach` / `research.attach` pointer files into the item fields and stamps `schema: 5`.
 
+### Changed
+
+- Embedded template at anthill-fw `4bfc1fe`: the `delegate` skill plans on the item, starts with `work --start` and launches with the start state; `triage` sets the plan fields that are evident from an item's text; the backlog and task-loop bindings templates describe the plan fields, `list --review` and the lines the CLI reads. Consumer steps: upgrade the CLI, `anthill backlog migrate`, `anthill sync`, update the `anthill-claude` plugin.
+
 ## 0.5.0 — 2026-11-30
 
 ### Changed — embedded template at anthill-fw 75f5ca3

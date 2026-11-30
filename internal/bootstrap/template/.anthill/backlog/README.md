@@ -38,6 +38,37 @@ The ask is facts, not judgment. You do NOT decide risk, disposition, acceptance
 tests, or approval — triage proposes and the user approves. Before adding, glance across the workstream directories for an
 obvious duplicate on the same subsystem.
 
+## The plan on an item
+
+An item carries three optional plan fields in its frontmatter, which say how
+the task loop carries it:
+
+- `research`: `none` (no open question), `needed` (the loop runs a research
+  stage) or a path to existing research.
+- `spec`: `brief` (a 10–30 line spec written by the loop's lead), `full` (a
+  full spec written by the spec-writer) or a path to an existing spec.
+- `test`: a list of test modes (`none`, `build`, `manual`, `unit`, `http`,
+  `unity-play`, `ui-flow`); any of the last four puts the item on the tested
+  path.
+
+A field that holds a value is obeyed; an empty field is decided once by the
+loop's lead after exploring, and written back to the item. The `## Plan` body
+section (between `## Triage` and `## Evidence`) holds dated entries with the
+planner's reasoning. `anthill backlog plan <key>` sets the fields
+(`--research`, `--spec`, `--test`; fill-only, `--force` overwrites, `--clear
+<field>` empties), appends an entry (`--plan-file <path>`) and drafts an empty
+`## Acceptance` (`--acceptance-file <path>`). `anthill backlog attach <key>
+spec|research <path>` stores a path in the field. Submitters leave these
+fields alone.
+
+## Items waiting for a human
+
+`anthill backlog list --review` is one view of every item that waits for a
+human: items in `validation`, blocked items, and items stopped at
+`research-review`, `spec-review` or `escalated`. Each row carries a
+`review-reason` (why it waits) and a `review-file` (the file to read, when
+there is one).
+
 Everything else — workstream definitions and triage profiles
 (`workstreams.md`), schema/commands (`bindings.md`) — is read by the
 `triage`, `dispatch`, and `expedite` skills; submitters can ignore it.

@@ -47,6 +47,22 @@ finish and `verify` is a real headless test. When in doubt, `design`.
    `priority`, `disposition`, and a `summary` when the submitter gave none.
    Never-auto change types never take `disposition: auto`, regardless of
    value or safety.
+
+   **Plan fields.** The item's plan fields (`research`, `spec`, `test`) say
+   how the task loop will carry it. Set each field that is evident from the
+   item's text alone, with `anthill backlog plan <key> …`, in the same pass
+   as the `triage` call. Read no code and run no exploration for this; a
+   field that is not evident stays undecided and the loop's lead decides it
+   after exploring. Evident cases:
+   - a documentation or wording fix: `--research none --spec brief --test none`;
+   - a `verify` that is a unit-test command: `--test unit`;
+   - a description that states unanswered questions, or names alternatives
+     without choosing: `--research needed`;
+   - `disposition: design`: `--spec full`.
+
+   Set `research: none` or `spec: brief` only on an item the text lets you
+   judge completely: whether the code makes the change harder than the text
+   suggests is the lead's call after explore.
 4. **Write the body** (plain markdown edits of the item file):
    - `## Description` — build the submitter's report out into the
      self-contained brief a cold worker implements from: context, what to
@@ -63,7 +79,9 @@ finish and `verify` is a real headless test. When in doubt, `design`.
    - `## Triage` — why this workstream, disposition, and priority; the value
      verdict in prose.
 5. **Record** with one call:
-   `anthill backlog triage <key> workstream=<ws> summary="…" change-type=… risk=… verify="…" disposition=… [priority=…]`.
+   `anthill backlog triage <key> workstream=<ws> summary="…" change-type=… risk=… verify="…" disposition=… [priority=…]`,
+   followed by `anthill backlog plan <key> [--research none|needed] [--spec brief|full] [--test <mode>[,<mode>…]]`
+   for the plan fields set in step 3.
    It moves the item into its workstream as `status: triaged`. Triage
    proposes: `dispatch` stays `proposed` until the user approves
    (`approve` / `fast-track`), directly or via `expedite`.
