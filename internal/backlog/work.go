@@ -148,7 +148,46 @@ type WorkView struct {
 	// holds non-whitespace text.
 	Plan       PlanView `json:"plan"`
 	Acceptance bool     `json:"acceptance"`
+	// AcceptanceLines is one string per top-level list item of ## Acceptance.
+	AcceptanceLines []string `json:"acceptanceLines"`
 }
+
+// AcceptanceLines splits an ## Acceptance section into its top-level list
+// items (`- `, `* ` or `N. ` at column 0). Marker stripped, text verbatim;
+// indented continuation lines fold in joined by one space; text outside
+// items is dropped. Without list items a non-blank section is one entry;
+// a blank section gives an empty non-nil slice.
+func AcceptanceLines(section string) []string {
+	out := []string{}
+	text := strings.ReplaceAll(section, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	if strings.TrimSpace(text) == "" {
+		return out
+	}
+	cur := -1
+	for _, line := range strings.Split(text, "\n") {
+		if m := acceptanceItemRE.FindStringSubmatch(line); m != nil {
+			out = append(out, strings.TrimRight(m[1], " \t"))
+			cur = len(out) - 1
+			continue
+		}
+		if cur >= 0 && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")) {
+			if t := strings.TrimSpace(line); t != "" {
+				out[cur] = strings.TrimSpace(out[cur] + " " + t)
+			}
+			continue
+		}
+		if strings.TrimSpace(line) != "" {
+			cur = -1
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, strings.TrimSpace(text))
+	}
+	return out
+}
+
+var acceptanceItemRE = regexp.MustCompile(`^(?:[-*]|\d+\.) +(.*)$`)
 
 func (s *Store) workRoot() string { return filepath.Join(s.dir(), WorkDir) }
 
@@ -304,6 +343,7 @@ func (s *Store) ResolveWork(it *Item) *WorkView {
 		Plan: PlanView{Research: it.Research, Spec: it.Spec, Test: append([]string{}, it.Test...)},
 	}
 	v.Acceptance = strings.TrimSpace(it.Sections()["Acceptance"]) != ""
+	v.AcceptanceLines = AcceptanceLines(it.Sections()["Acceptance"])
 	if info, err := os.Stat(dir); err == nil && info.IsDir() {
 		v.Exists = true
 	}
