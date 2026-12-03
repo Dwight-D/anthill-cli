@@ -2,6 +2,10 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+- `work --json` and `work --start --json` report `acceptanceLines`: one string per top-level list item of `## Acceptance` (`[]` when empty).
+
 ## 0.6.0 — 2026-11-30
 
 ### Added - review queue

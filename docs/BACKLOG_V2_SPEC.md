@@ -519,7 +519,11 @@ item still reads). `--init` creates the directory and `work/.gitignore`.
 (shown abridged: every slot key is always present, in canonical order.)
 The object also carries `"plan": { "research": "", "spec": "docs/x.md", "test": ["unit"] }`
 (`""` / `[]` when undecided) and `"acceptance": true` when `## Acceptance`
-holds non-whitespace text.
+holds non-whitespace text, and `"acceptanceLines": [...]`: one string per
+top-level list item of `## Acceptance` (`-`, `*` or `N.` at column 0; marker
+stripped, tags kept, indented continuation lines joined by one space, other
+text dropped). A section without list items gives one entry holding its whole
+text; an empty section gives `[]`. `work --start --json` carries it too.
 `kind` is `empty`, `file`, `attached`, `broken` (attachment target missing;
 `filled: false`) or `conflict` (both `.md` and an attachment: a pointer file, or for
 `spec` / `research` a path in the item field; `filled: false`);
