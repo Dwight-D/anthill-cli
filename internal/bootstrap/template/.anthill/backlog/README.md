@@ -57,7 +57,7 @@ section (between `## Triage` and `## Evidence`) holds dated entries with the
 planner's reasoning. `anthill backlog plan <key>` sets the fields
 (`--research`, `--spec`, `--test`; fill-only, `--force` overwrites, `--clear
 <field>` empties), appends an entry (`--plan-file <path>`) and drafts an empty
-`## Acceptance` (`--acceptance-file <path>`). `anthill backlog attach <key>
+`## Acceptance` (`--acceptance-file <path>`; one observable outcome per top-level item, and a line starting `[controller]` or `[user]` is not the task loop's to check: it is recorded pending with that owner). `anthill backlog attach <key>
 spec|research <path>` stores a path in the field. Submitters leave these
 fields alone.
 

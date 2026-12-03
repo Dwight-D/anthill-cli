@@ -75,7 +75,7 @@ finish and `verify` is a real headless test. When in doubt, `design`.
      or ask the reporter when one is reachable; never fill the gap with a
      guess.
    - `## Acceptance` — what "done" looks like, expanding `verify`; the
-     evidence a controller will check.
+     evidence a controller will check. A top-level list item that starts `[controller]` or `[user]` is not the task loop's to check: the run records it `pending` with that owner (`controller` or `user`). Write one observable outcome per top-level item. Tag a line only when the task loop cannot perform it.
    - `## Triage` — why this workstream, disposition, and priority; the value
      verdict in prose.
 5. **Record** with one call:

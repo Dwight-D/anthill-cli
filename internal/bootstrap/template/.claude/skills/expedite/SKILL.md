@@ -40,7 +40,7 @@ item keys (`ANT-74`) being approved.
    none.
 2. **Triage with full rigor** each item still `status: new` — expedite
    changes who approves and how fast, never the gate logic. Follow `triage`
-   steps 3–5: write `## Description`, `## Acceptance`, `## Triage`, then
+   steps 3–5: write `## Description`, `## Acceptance` (one observable outcome per top-level item; start a line `[controller]` or `[user]` when the task loop cannot check it: the run records it `pending` with that owner), `## Triage`, then
    `anthill backlog triage <key> workstream=<ws> summary="…" change-type=… risk=… verify="…" disposition=… [priority=…]`.
    Never-auto change types still never take `disposition: auto` even though
    the user's invocation approves them, and an `auto` item's `verify` must be

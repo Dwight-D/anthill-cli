@@ -94,7 +94,7 @@ refuses an agent's `new` without it and `validate` warns
 `description-missing` on an untriaged item that lacks it; triage builds it
 out into the self-contained brief a cold worker implements from),
 `## Acceptance` (what done looks like, expanding
-`verify`), `## Triage` (triage's reasoning and value verdict), `## Plan` (dated planning
+`verify`; one observable outcome per top-level item; an item starting `[controller]` or `[user]` is not the task loop's to check and is recorded pending with that owner), `## Triage` (triage's reasoning and value verdict), `## Plan` (dated planning
 entries), `## Evidence`
 (appended by `deliver`), `## Log` (one line per transition, appended by the
 CLI).

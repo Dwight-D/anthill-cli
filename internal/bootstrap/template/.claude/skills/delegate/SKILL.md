@@ -70,7 +70,7 @@ settled it, and leaves the rest undecided for the loop's lead:
   value is refused (exit 5). `--plan-file <path>` appends a dated entry to
   `## Plan` (the labelled lines `Approach:`, `Look at:`, `Validation:`,
   `Open questions:`). `--acceptance-file <path>` writes `## Acceptance` when
-  that section is empty.
+  that section is empty. A top-level list item that starts `[controller]` or `[user]` is not the task loop's to check: the run records it `pending` with that owner (`controller` or `user`). Write one observable outcome per top-level item. Tag a line the run cannot perform itself (a release, a live-service check, a user's judgment); leave the rest untagged.
 - A `verify` that names a test goes with a `test` that includes a tested mode
   (`unit`, `http`, `unity-play` or `ui-flow`).
 
@@ -205,7 +205,7 @@ command that fails leaves the item un-delivered: diagnose it like a `blocked`
 outcome. Then:
 
 - `delivered` — the deliver commands have run; `anthill backlog show <KEY>`; verify `## Evidence` against
-  `## Acceptance` and `verify`. The return's `plan.decidedByRun` names the
+  `## Acceptance` and `verify`. Each acceptance line has a status (`passed`, `failed`, `pending`) and, when pending, an owner and a reason. The evidence ends with `acceptance N passed, M pending (controller: a, user: b), untagged pending lines: x, y`. Perform each `[controller]` line yourself and record the result; hand each `[user]` line to the user; scrutinise `untagged pending lines: …` like a missing check (the run could not check a line nobody tagged: decide whether it needs a tag, a check, or a reject). Run `close --done` only when every pending line is settled. The return's `plan.decidedByRun` names the
   plan fields the lead decided in this run; when it names `test`, read the
   item's `## Plan` entry before closing. On the tested path the evidence contains the
   test-runner's `Test results` section with `Result: pass`; evidence that
@@ -300,7 +300,7 @@ change a decided plan field except by `plan --force` / `--clear` on the user's w
 An item whose `verify` calls for no tests (`none`, `build`, `manual`) is
 implemented by the implementer, who supplies `evidence.md` (the build gate and
 the acceptance checks); the run's deliver command, run by the controller,
-delivers it.
+delivers it. A failed acceptance check blocks the run; a line tagged `[controller]` or `[user]` is recorded `pending` with its owner and not run.
 The path follows the item's `test` field: any tested mode puts the item on the
 tested path, otherwise the trivial path. The controller does not waive testing
 for an item whose `verify` calls for tests, and no launch argument can.
