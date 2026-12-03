@@ -2,7 +2,7 @@
 
 Release notes for the Anthill CLI. Newest first.
 
-## Unreleased
+## 0.7.0 — 2026-12-03
 
 - `work --json` and `work --start --json` report `acceptanceLines`: one string per top-level list item of `## Acceptance` (`[]` when empty).
 - Template at anthill-fw f7ab4ef: Acceptance lines starting `[controller]` or `[user]` are recorded pending for that owner by the task loop; `delegate` settles pending lines before `close --done` (triage, expedite, backlog README and bindings state the tags).
