@@ -127,6 +127,36 @@ outside agent windows: the repo, `.anthill/` scratchpad docs and reports
 and the anthill backlog. Have workers land state (commit + status) before
 teardown when possible.
 
+## Turn budget
+
+Every turn you take re-reads your whole context, so a mission costs turns
+times context, not message size. Most of a long session's cost is turns
+that did nothing new. Spend turns on decisions; hand everything else to a
+script, a worker or a file.
+
+- **No relaying.** When one agent's result feeds another (a watcher's
+  findings, a test runner's failures), the brief names the consumer in
+  `Deliver to` and the producer sends it directly. You receive the short
+  report and message a worker only to decide, re-prioritise or stop it.
+- **No hand-driving.** A procedure the mission repeats (build → run →
+  collect) runs as one background script that ends in a short verdict and
+  keeps its state in a status file other agents can read (bindings,
+  "Repeated procedures"). A procedure you have driven by hand twice is
+  scripted before the third run — by a cheap worker, at once.
+- **No waiting turns.** Background commands and workers wake you when they
+  finish. Never poll, never loop on a status check, and never take a turn
+  only to say you are waiting.
+- **No raw material.** Logs, diffs and build output are read by a worker or
+  a script that returns counts and a verdict. Check a claim against the
+  file the numbers came from, not by redoing the search yourself.
+- **Point, don't paste.** Briefs carry what is specific to the task and
+  point at files for the rest: the standing worker rules, a watch or run
+  brief, a spec. Long text for a command (a backlog description, evidence)
+  goes in a file the command reads.
+- **Ignore duplicates.** A worker's idle notification carries its final turn
+  text; under the reporting contract that is one line. One that restates a
+  report you already have needs no reply and no action.
+
 ## Task Tracking
 
 Substantial tasks are managed through the anthill backlog (submit skill),
@@ -289,7 +319,10 @@ skill's.
 - Worker cap per bindings (a derived value — re-derive if the
   environment changed).
 - Recycle early: a worker past 200k tokens lands state and is torn
-  down; spawn cold on the next task.
+  down; spawn cold on the next task. A worker says `recycle: yes` in its
+  report when it is there; after about three rounds on one worker, ask.
+  Never feed another round to a worker that large — brief a fresh one from
+  its report file.
 - Keep large exploratory reads out of worker context: run discovery
   (`explore`) or distilled context (Spawning, step 5) before the brief, so
   the worker starts from conclusions.
@@ -313,6 +346,13 @@ blocked worker explicit priority. Diagnose resource health (states and
 remedies per bindings) before escalating. Worker-vs-worker friction is
 coordination — never a user escalation, never a task failure.
 
+Territory is files. When two workers' tasks need the same source file,
+split the file along the tasks' lines first (a pure move by a cheap worker,
+its own commit), so each task owns its files. A shared file that remains is
+edited under `tools/filelock.sh`: workers claim and release it themselves
+and work on something else while it is held. Who may edit a file is never
+arbitrated by messages through you.
+
 ## User communication
 
 Report milestones, decisions taken on the user's behalf, and blockers —
@@ -329,13 +369,31 @@ identifier.
 
 ## Session recycling
 
-The user decides when the session is recycled: when context fills up, the user
+A supervisor's context is kept small in two ways.
+
+**Compaction within the session.** A session started by the launcher
+(`tools/supervise.*`) compacts itself at a 200k-token window and sets
+`ANTHILL_SUPERVISOR=1`. With the `anthill-claude` plugin installed, that
+variable switches on two hooks: one tells the compaction what a supervisor
+must keep (live agents, open decisions, items in flight, the user's
+instructions), the other puts `agenda.md`, the files listed in
+`.anthill/supervisor/compact-include` (one project-relative path per line;
+status files of running procedures belong there) and the newest scratchpad
+file names back into the fresh context. Workers survive a compaction: run
+`ListAgents` afterwards and trust the files over the summary. For this to
+lose nothing, state that matters is on disk before it is needed: the
+agenda current, each worker's report file, each procedure's status file.
+A session started by hand gets the same window when the user types
+`/autocompact 200k`.
+
+**A new session.** The user decides when the session is recycled: the user
 runs the `rehydrate` skill — land worker state and preserve mission
 state by snapshotting the board to `.anthill/supervisor/board.md`. A
 successor bootstraps
 from bindings → agenda → board snapshot → decision log; with no snapshot
 (the session died cold), it rebuilds the board from agenda +
-`anthill backlog list --active` + git log.
+`anthill backlog list --active` + git log. Past 200k tokens without a
+compaction, tell the user once that a recycle is due.
 
 ## Agenda
 

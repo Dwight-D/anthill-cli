@@ -2,6 +2,11 @@
 
 Release notes for the Anthill CLI. Newest first.
 
+## Unreleased
+
+- Template at anthill-fw c15b186 (ANT-57): `autonomous` carries a Reporting section (one delivery per report, a 12-line format, detail in a report file) and a file-lock rule for shared files; `supervisor` carries a Turn budget, territory-is-files guidance and compaction within the session; `tools/supervise.*` start the session with `--autocompact 200k` and `ANTHILL_SUPERVISOR=1`; the brief template and the supervisor bindings template name a report file, standing worker rules, direct delivery and repeated procedures.
+- `sync` reconciles `tools/filelock.sh` (new in the template: a self-serve edit lock for shared files) verbatim like the launchers.
+
 ## 0.7.0 — 2026-12-03
 
 - `work --json` and `work --start --json` report `acceptanceLines`: one string per top-level list item of `## Acceptance` (`[]` when empty).

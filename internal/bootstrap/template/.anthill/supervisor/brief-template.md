@@ -51,16 +51,28 @@ TERRITORY
 Yours: <files/folders>
 Off-limits: <the other worker's territory, named>
 Shared resources: <rules per .anthill/supervisor/bindings.md — VCS
-discipline, resource turn-taking>
+discipline, resource turn-taking. A shared file outside every worker's
+territory is edited under `tools/filelock.sh` (claim, edit, gate, commit,
+release), never by asking the supervisor for a turn>
 
 REPORTING
 Reply to: <the exact message target, written by the spawner — the
 registered agent name or the raw agentId from the spawn result. Never a
 bare role word like "the supervisor"; if no handle resolves, report in
 your final message>
-Land state before reporting: put results somewhere durable first (commit,
-`deliver` on the ITEM), then message — a lost message must cost
-latency, never content. Report on material transitions only: blocked /
-needs-decision / done / failed, one line each. No chatter. Before
-reporting blocked, consider whether the blocker is the other worker's
-in-progress work — report that as co-tenancy friction instead.
+Report file: <`.anthill/supervisor/scratchpad/<yyyy-mm-dd>-<worker>.md` —
+where the detail goes>
+Standing rules: <the project's standing worker rules file named in
+bindings — "read it first" — or omit the line when bindings say "none".
+Never restate its content here>
+Deliver to: <omit, or the agents that consume this worker's result
+directly (name + which part each gets); the lead then gets only the short
+report>
+Format and delivery follow the autonomy contract's Reporting section (not
+restated here): land state first (commit, `deliver` on the ITEM, the
+report file), then one report of at most 12 lines on a material
+transition — blocked / needs-decision / done / failed — sent once, the
+turn ending with the single line `reported`. No acknowledgements, no
+progress pings. Before reporting blocked, consider whether the blocker is
+the other worker's in-progress work — report that as co-tenancy friction
+instead.

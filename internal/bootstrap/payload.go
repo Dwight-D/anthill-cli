@@ -81,6 +81,7 @@ var frameworkInvariantFiles = []string{
 	".anthill/escalations/README.md",
 	".anthill/supervisor/brief-template.md",
 	".anthill/supervisor/scratchpad/README.md",
+	"tools/filelock.sh",
 	"tools/supervise.ps1",
 	"tools/supervise.sh",
 }

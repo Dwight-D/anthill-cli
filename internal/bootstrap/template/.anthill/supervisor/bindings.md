@@ -32,6 +32,21 @@ its kind is not evidence.
   evidence is the runner's report (task loop: `evidence.md` section
   "Test results").
 
+## Standing worker rules
+
+<Path of the one file that holds the rules every worker in this project
+follows — the build gate command, staging and commit format, tool names,
+what workers never touch, extra report lines (e.g.
+`.anthill/supervisor/worker-contract.md`) — or "none". A brief points at
+this file in its REPORTING section and never restates its content.>
+
+## Repeated procedures
+
+<The procedures a mission repeats (build → run → collect, a test sweep, a
+deploy check) and the one script that carries each from start to verdict,
+or "none yet". The supervisor launches the script in the background and
+reads its final report; it does not drive the steps turn by turn.>
+
 ## Silence threshold
 
 <e.g. ~30 min> with no task transition and no message during an active
